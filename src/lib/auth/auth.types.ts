@@ -1,0 +1,80 @@
+import { Role } from "@/utils/auth/rbac";
+import { JwtPayload as DefaultJwtPayload } from "jsonwebtoken";
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string | null;
+  email_verified: boolean;
+  // Extend with any additional fields returned from your backend
+
+  // future-proof optional fields:
+  role?: Role;
+  avatar_url?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface DBUser {
+  id: string;
+  email: string;
+  name: string | null;
+  email_verified: boolean;
+  role: string | null;
+  avatar_url: string | null;
+  created_at: Date | string;
+  updated_at: Date | string;
+}
+
+export interface AuthContextValue {
+  user: AuthUser | null;
+  accessToken: string | null;
+  isLoading: boolean;
+  isAuthenticated: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  signup: (email: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
+  refresh: () => Promise<void>;
+  bootstrap: () => Promise<void>;
+}
+
+export interface AppJwtPayload extends DefaultJwtPayload {
+  sub: string;
+  email: string;
+  email_verified: boolean;
+  role: Role;
+}
+
+export interface JwtUser {
+  sub: string;
+  email: string;
+  email_verified: boolean;
+  role?: Role;
+  // extend with role/org if you want to embed minimal claims
+}
+
+export interface DecodedJwt {
+  sub: string;
+  email: string;
+  email_verified: boolean;
+  role?: Role;
+  iat: number;
+  exp: number;
+}
+
+
+export interface TokenMeta {
+  userAgent?: string | null;
+  ip?: string | null;
+}
+
+export interface RefreshTokenRow {
+  id: string;
+  user_id: string;
+  token_hash: string;
+  issued_at: string; // timestamptz
+  expires_at: string; // timestamptz
+  revoked_at: string | null;
+  user_agent: string | null;
+  ip: string | null;
+}

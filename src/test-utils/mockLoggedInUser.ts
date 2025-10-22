@@ -1,9 +1,12 @@
 import { createSupabaseMock } from "@/test-utils/mockSupabase";
+import type { AuthUser } from "@/lib/auth/auth.types";
+
+type MockAuthError = string | Error | { message: string } | null;
 
 export function mockLoggedInUser(
   supabaseMock: ReturnType<typeof createSupabaseMock>,
-  user: { id: string } | null,
-  error?: any
+  user: AuthUser,
+  error?: MockAuthError
 ) {
   supabaseMock.auth.__setMockUser(user);
   supabaseMock.auth.__setMockError(error ?? null);

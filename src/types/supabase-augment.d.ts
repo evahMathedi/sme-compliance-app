@@ -1,6 +1,6 @@
 // src/types/supabase-augment.d.ts
-/// <reference path="./supabase.ts" />
-import type { ChecklistItem } from "@/types/db";
+import "./supabase.ts";
+import type { ChecklistItem } from "@/types/dbTypes";
 
 // Extend the generated Supabase Database types
 declare module "@/types/supabase" {

@@ -1,25 +1,32 @@
-import { createClient } from "@/utils/supabase/server";
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
+import { supabaseAdmin } from "@/utils/supabase/supabaseAdmin";
+import { ensureUserFromSupabaseAuth } from "@/services/userService";
+import {
+  signAccessToken,
+  issueRefreshToken,
+  accessTokenExpiresInSeconds,
+} from "@/services/tokenService";
+import { validateCredentials } from "@/lib/validation/auth";
+import type { AuthUser } from "@/lib/auth/auth.types";
 
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   try {
     const { email, password } = await request.json();
 
-    if (!email || !password) {
-      return NextResponse.json(
-        { error: "Email and password are required" },
-        { status: 400 }
-      );
+    // ✅ 1) Validate input
+    const errors = validateCredentials(email, password);
+    if (errors.length > 0) {
+      return NextResponse.json({ errors }, { status: 400 });
     }
 
-    const supabase = createClient();
-
-    const { data, error } = await supabase.auth.signInWithPassword({
+    // ✅ 2) Sign in with Supabase (admin client)
+    const { data, error } = await supabaseAdmin.auth.signInWithPassword({
       email,
       password,
     });
 
     if (error) {
+      // Handle specific Supabase messages
       if (error.message === "Email not confirmed") {
         return NextResponse.json(
           { error: "Email not confirmed" },
@@ -41,16 +48,68 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!data?.user || !data?.session.access_token) {
+    const session = data?.session;
+    const supabaseUser = data?.user;
+
+    if (!supabaseUser || !session?.access_token) {
       return NextResponse.json({ error: "Login failed" }, { status: 500 });
     }
 
-    return NextResponse.json({
-      message: "Login successful",
-      user: data.user,
-      access_token: data.session.access_token,
-      refresh_token: data.session.refresh_token, // optional but useful for Postman testing
+    // ✅ 3) Ensure user exists in your DB and get AuthUser
+    const appUser: AuthUser = await ensureUserFromSupabaseAuth({
+      id: supabaseUser.id,
+      email: supabaseUser.email ?? null,
+      email_confirmed_at: supabaseUser.email_confirmed_at as string | null,
+      user_metadata: supabaseUser.user_metadata as Record<
+        string,
+        unknown
+      > | null,
     });
+
+    // ✅ 4) Issue your own access token (JWT) - now takes full AuthUser
+    const accessToken = signAccessToken(appUser);
+    const expiresIn = accessTokenExpiresInSeconds();
+
+    // ✅ 5) Issue your own refresh token (DB-based)
+    const refreshToken = await issueRefreshToken(appUser.id, {
+      userAgent: request.headers.get("user-agent") ?? undefined,
+      ip:
+        request.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
+        request.headers.get("x-real-ip") ||
+        request.headers.get("cf-connecting-ip") ||
+        undefined,
+    });
+
+    // ✅ 6) Build response JSON
+    const response = NextResponse.json(
+      {
+        accessToken,
+        expiresIn,
+        user: appUser, // ✅ return the FULL AuthUser
+      },
+      { status: 200 }
+    );
+
+    // ✅ 7) Set refresh cookies
+    const isProd = process.env.NODE_ENV === "production";
+
+    response.cookies.set("refresh_token", refreshToken, {
+      httpOnly: true,
+      secure: isProd,
+      sameSite: "lax",
+      path: "/", // ✅ must be "/" so middleware & bootstrap can see it
+      maxAge: 60 * 60 * 24 * 30, // 30 days
+    });
+
+    response.cookies.set("rt_uid", String(appUser.id), {
+      httpOnly: true,
+      secure: isProd,
+      sameSite: "lax",
+      path: "/", // ✅ same reason
+      maxAge: 60 * 60 * 24 * 30,
+    });
+
+    return response;
   } catch (err) {
     console.error("Unexpected error during login:", err);
     return NextResponse.json(

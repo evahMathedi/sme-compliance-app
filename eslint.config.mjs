@@ -20,6 +20,13 @@ const eslintConfig = [
       "next-env.d.ts",
     ],
   },
+  {
+    languageOptions: {
+      parserOptions: {
+        project: false, // disables type-aware linting
+      },
+    },
+  },
 ];
 
 export default eslintConfig;

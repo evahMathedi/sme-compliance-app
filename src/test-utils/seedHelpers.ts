@@ -1,11 +1,27 @@
-// src/test-utils/seedHelpers.ts
-import { supabaseMock } from "@/test-utils/mockSupabase";
+import { createSupabaseMock } from "@/test-utils/mockSupabase";
+
+// Declare the variable
+let supabaseMock: ReturnType<typeof createSupabaseMock>;
+
+// Mock Supabase client to return our instance
+vi.mock("@/utils/supabase/server", () => ({
+  createClient: vi.fn(() => supabaseMock),
+}));
+
+// Init a new mock BEFORE each test
+beforeEach(() => {
+  supabaseMock = createSupabaseMock();
+});
+
+// ----- Seed helper -----
+
+type SeedError = string | Error | { message: string } | null;
 
 interface SeedChecklistOptions {
   id?: string;
   userId?: string;
   items?: { text: string; done: boolean }[];
-  error?: any;
+  error?: SeedError;
 }
 
 export function seedChecklist({

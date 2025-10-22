@@ -1,4 +1,4 @@
-import type { Checklist } from "@/types/db";
+import type { Checklist } from "@/types/dbTypes";
 
 // Response for GET /api/checklists
 export type GetChecklistsResponse =

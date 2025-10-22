@@ -1,78 +1,84 @@
-import { createClient } from "@/utils/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
-import { isValidPassword } from "@/lib/auth/password";
-import { isValidEmail } from "@/lib/auth/email";
+import { supabaseAdmin } from "@/utils/supabase/supabaseAdmin";
+import { isValidEmail, validatePassword } from "@/lib/validation/auth";
 
 export async function POST(request: NextRequest) {
   try {
     const { email, password, confirmPassword } = await request.json();
 
-    if (!email || !password) {
-      return NextResponse.json(
-        { error: "Email and password are required" },
-        { status: 400 }
-      );
+    const errors: string[] = [];
+
+    // Validate Email
+    if (!email || email.trim() === "") {
+      errors.push("Email is required");
+    } else if (!isValidEmail(email)) {
+      errors.push("Not a valid email");
     }
 
-    if (password != confirmPassword) {
-      return NextResponse.json(
-        { error: "Passwords do not match" },
-        { status: 400 }
-      );
+    // Validate Password
+    if (!password || password.trim() === "") {
+      errors.push("Password is required");
+    } else {
+      const passwordErrors = validatePassword(password);
+      errors.push(...passwordErrors);
     }
 
-    if (!isValidEmail(email)) {
-      return NextResponse.json(
-        { error: "Email address invalid" },
-        { status: 400 }
-      );
+    // Validate Confirm Password
+    if (!confirmPassword || confirmPassword.trim() === "") {
+      errors.push("Confirm password is required");
+    } else if (password !== confirmPassword) {
+      errors.push("Passwords do not match");
     }
 
-    if (!isValidPassword(password)) {
-      return NextResponse.json(
-        { error: "Password does not meet policy" },
-        { status: 400 }
-      );
+    // If any validation errors, return 400
+    if (errors.length > 0) {
+      return NextResponse.json({ errors }, { status: 400 });
     }
 
-    //connecting to database
-    const supabase = createClient();
+    // ✅ Instead of /api/auth/callback, use /auth/supabase/exchange
+    const origin = request.nextUrl.origin;
+    const emailRedirectTo = `${origin}/auth/supabase/exchange?redirectedFrom=/dashboard`;
 
-    const { data, error } = await supabase.auth.signUp({
+    // ✅ Sign up user with Supabase
+    const { data, error } = await supabaseAdmin.auth.signUp({
       email,
       password,
+      options: {
+        data: { role: "user" }, // store role in user_metadata
+        emailRedirectTo,
+      },
     });
 
-    // If there's an error but not a known type
     if (error) {
-      // Type assertion for the message property
-      const errorMessage = (error as any)?.message || String(error);
-
-      if (errorMessage === "User already registered") {
+      if (error.message === "User already registered") {
         return NextResponse.json(
           { error: "User already registered" },
           { status: 409 }
         );
       }
 
-      // Other signup errors
-      console.error("Supabase signup error:", error);
-      return NextResponse.json({ error: errorMessage }, { status: 500 });
+      console.error("Supabase auth error during signup:", error);
+      return NextResponse.json(
+        { error: "Authentication service unavailable" },
+        { status: 500 }
+      );
     }
 
-    const user = data?.user;
+    // ✅ On successful signup, we do NOT log in user yet.
+    // ✅ Supabase sends verification email
+    // ✅ After verifying, Supabase will redirect user -> /auth/supabase/exchange
+    // ✅ Then we will create the user in our DB and issue our tokens
 
-    if (!user) {
-      return NextResponse.json({ error: "Signup failed" }, { status: 500 });
-    }
-
-    return NextResponse.json({
-      message: "Signup successful. Check your email to confirm account.",
-      user: data.user,
-      access_token: data.session?.access_token || null, // optional, might be null if confirmation required
-    });
+    return NextResponse.json(
+      {
+        message:
+          "Signup successful. Please check your email to verify your account.",
+        user: data?.user ?? null,
+      },
+      { status: 200 }
+    );
   } catch (err) {
-    console.error("Unexpected error during sign up:", err);
+    console.error("Unexpected error during signup:", err);
     return NextResponse.json(
       { error: "An unexpected error occurred" },
       { status: 500 }

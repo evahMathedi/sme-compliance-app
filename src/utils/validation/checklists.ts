@@ -1,5 +1,5 @@
 // src/utils/validation/checklists.ts
-import type { ChecklistItem, NewChecklist } from "@/types/db";
+import type { ChecklistItem, NewChecklist } from "@/types/dbTypes";
 
 export interface ValidationResult {
   valid: boolean;
@@ -21,7 +21,9 @@ export function validateChecklistInput(
     return { valid: false, error: "Checklist items are required" };
   }
 
-  const items = (Array.isArray(body.items) ? body.items : []) as ChecklistItem[];
+  const items = (
+    Array.isArray(body.items) ? body.items : []
+  ) as ChecklistItem[];
   const invalidItems = items.filter(
     (item) =>
       !item || // catch null entries too

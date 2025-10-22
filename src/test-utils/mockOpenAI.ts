@@ -1,8 +1,9 @@
 import { vi } from "vitest";
+import { MockError } from "./types";
 
 export const createOpenAIMock = () => {
-  let mockResponse: any = null;
-  let mockError: any = null;
+  let mockResponse: unknown = null;
+  let mockError: unknown = null;
 
   const openAIMock = {
     chat: {
@@ -11,14 +12,14 @@ export const createOpenAIMock = () => {
           if (mockError) {
             throw mockError;
           }
-          return Promise.resolve(mockResponse);
+          return mockResponse;
         }),
       },
     },
-    __setMockResponse: (response: any) => {
+    __setMockResponse: (response: unknown) => {
       mockResponse = response;
     },
-    __setMockError: (error: any) => {
+    __setMockError: (error: MockError) => {
       mockError = error;
     },
     __reset: () => {

@@ -1,121 +1,327 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import {
+  describe,
+  it,
+  expect,
+  vi,
+  beforeEach,
+  afterEach,
+  beforeAll,
+} from "vitest";
 import { createSupabaseMock } from "@/test-utils/mockSupabase";
 import { POST } from "../route";
+import { ROLES } from "@/utils/auth/rbac";
 
-// Create the mock ONCE at module level
-const supabaseMock = createSupabaseMock();
+// ✅ Mock our services
+vi.mock("@/services/userService", () => ({
+  ensureUserFromSupabaseAuth: vi.fn(),
+}));
 
-let mockRequest: any;
+vi.mock("@/services/tokenService", () => ({
+  signAccessToken: vi.fn(),
+  issueRefreshToken: vi.fn(),
+  accessTokenExpiresInSeconds: vi.fn(() => 900),
+}));
 
+// ✅ Mock next/headers cookies()
+const setCookieMock = vi.fn();
 vi.mock("next/headers", () => ({
   cookies: vi.fn().mockReturnValue({
     get: vi.fn(),
-    set: vi.fn(),
+    set: setCookieMock,
     delete: vi.fn(),
   }),
 }));
 
-// Mock returns the SAME instance every time
+// ✅ Mock Supabase server client
+let supabaseMock: ReturnType<typeof createSupabaseMock>;
 vi.mock("@/utils/supabase/server", () => ({
   createClient: vi.fn(() => supabaseMock),
 }));
+vi.mock("@/utils/supabase/supabaseAdmin", () => ({
+  get supabaseAdmin() {
+    return supabaseMock;
+  },
+}));
+
+// ✅ Helpers
+function hasGetSetCookie(
+  headers: Response["headers"]
+): headers is Response["headers"] & { getSetCookie: () => string[] } {
+  return (
+    "getSetCookie" in headers &&
+    typeof (headers as { getSetCookie?: unknown }).getSetCookie === "function"
+  );
+}
+
+export function getSetCookies(res: Response): string[] {
+  const headers = res.headers;
+
+  if (hasGetSetCookie(headers)) {
+    // ✅ TS knows this version has getSetCookie()
+    return headers.getSetCookie();
+  }
+
+  // ✅ IMPORTANT: do NOT reuse `headers` from above.
+  // ✅ Re-access from res to avoid TS narrowing to never.
+  const single = res.headers.get("set-cookie");
+  return single ? [single] : [];
+}
+
+const { ensureUserFromSupabaseAuth } = await import("@/services/userService");
+const { signAccessToken, issueRefreshToken } = await import(
+  "@/services/tokenService"
+);
+
+beforeAll(() => {
+  supabaseMock = createSupabaseMock();
+});
 
 beforeEach(() => {
-  // Reset the auth mock state before each test
   supabaseMock.auth.__reset();
-
-  // Default request body
-  mockRequest = {
-    json: vi.fn().mockResolvedValue({
-      email: "test@example.com",
-      password: "password123",
-    }),
-  };
+  vi.clearAllMocks();
 });
 
 afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("/api/auth/login", () => {
-  it("should return 200 and user data on successful login", async () => {
-    const mockUser = { id: "123", email: "test@example.com" };
+describe("/api/auth/login (WITH VALIDATION)", () => {
+  /* ---------- PHASE 1: VALIDATION ERRORS (400) ---------- */
 
-    supabaseMock.seedAuth({
-      data: { user: mockUser, session: null },
+  it("returns 400 with errors[] if email is missing", async () => {
+    const req = new Request("http://localhost/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: "Pass123!" }),
     });
 
-    const response = await POST(mockRequest);
-    const result = await response.json();
+    const res = await POST(req);
+    const body = await res.json();
 
-    expect(response.status).toBe(200);
-    expect(result).toMatchObject({
-      message: "Login successful",
-      user: mockUser,
-    });
+    expect(res.status).toBe(400);
+    expect(body.errors).toBeDefined();
+    expect(body.errors.length).toBeGreaterThan(0);
+    expect(body.errors).toContain("Email is required");
   });
 
-  it("should return 403 if email is not confirmed", async () => {
-    supabaseMock.seedAuth({
-      error: { message: "Email not confirmed" },
+  it("returns 400 with errors[] if email format is invalid", async () => {
+    const req = new Request("http://localhost/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "invalid-email", password: "Pass123!" }),
     });
 
-    const response = await POST(mockRequest);
-    const json = await response.json();
+    const res = await POST(req);
+    const body = await res.json();
 
-    expect(response.status).toBe(403);
-    expect(json).toEqual({ error: "Email not confirmed" });
+    expect(res.status).toBe(400);
+    expect(body.errors).toContain("Email is not valid");
   });
 
-  it("should return 401 for invalid credentials", async () => {
-    supabaseMock.seedAuth({
-      error: { message: "Invalid login credentials" },
+  it("returns 400 if password is missing", async () => {
+    const req = new Request("http://localhost/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "test@example.com" }),
     });
 
-    const response = await POST(mockRequest);
-    const json = await response.json();
+    const res = await POST(req);
+    const body = await res.json();
 
-    expect(response.status).toBe(401);
-    expect(json).toEqual({ error: "Invalid login credentials" });
+    expect(res.status).toBe(400);
+    expect(body.errors).toContain("Password is required");
   });
 
-  it("should return 400 if email or password is missing", async () => {
-    const badRequest = {
-      json: vi.fn().mockResolvedValue({
-        email: "",
-        password: "",
+  it("returns 400 if password does not meet policy", async () => {
+    const weakPassword = "abc";
+    const req = new Request("http://localhost/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "test@example.com",
+        password: weakPassword,
       }),
-    } as any;
-
-    const response = await POST(badRequest);
-    const json = await response.json();
-
-    expect(response.status).toBe(400);
-    expect(json).toEqual({ error: "Email and password are required" });
-  });
-
-  it("should return 500 for unexpected Supabase errors", async () => {
-    supabaseMock.seedAuth({
-      error: { message: "Database connection failed" },
     });
 
-    const response = await POST(mockRequest);
-    const json = await response.json();
+    const res = await POST(req);
+    const body = await res.json();
 
-    expect(response.status).toBe(500);
-    expect(json).toEqual({ error: "Authentication service unavailable" });
+    expect(res.status).toBe(400);
+    expect(body.errors).toEqual(
+      expect.arrayContaining([
+        "Password must be at least 8 characters long",
+        "Password must include at least one uppercase letter",
+        "Password must include at least one number",
+        "Password must include at least one special character",
+      ])
+    );
   });
 
- it("should return 500 for network errors", async () => {
-    // Mock the signInWithPassword to throw an error
-    supabaseMock.auth.signInWithPassword = vi
-      .fn()
-      .mockRejectedValue(new Error("Network error"));
+  /* ---------- PHASE 2: SUCCESS (200) ---------- */
 
-    const response = await POST(mockRequest);
-    const json = await response.json();
+  it("returns 200, sets cookies, and returns accessToken + user", async () => {
+    const mockSupabaseUser = {
+      id: "app-123",
+      email: "test@gmail.com",
+      name: "John Doe",
+      role: ROLES.USER,
+      avatar_url: null,
+      email_verified: true,
+      created_at: "2024-01-01T00:00:00.000Z",
+      updated_at: "2024-01-01T00:00:00.000Z",
+    };
+    const mockSession = {
+      access_token: "supabase-at",
+      refresh_token: "supabase-rt",
+    };
 
-    expect(response.status).toBe(500);
-    expect(json).toEqual({ error: "An unexpected error occurred" });
-  }); 
+    supabaseMock.seedAuth({
+      success: { user: mockSupabaseUser, session: mockSession },
+    });
+
+    (ensureUserFromSupabaseAuth as import("vitest").Mock).mockResolvedValue({
+      id: "app-123",
+      email: "test@gmail.com",
+      name: "John Doe",
+    });
+
+    (signAccessToken as import("vitest").Mock).mockReturnValue(
+      "our-access-token"
+    );
+    (issueRefreshToken as import("vitest").Mock).mockResolvedValue(
+      "our-refresh-token"
+    );
+
+    const req = new Request("http://localhost/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "test@gmail.com",
+        password: "Password124!",
+      }),
+    });
+
+    const res = await POST(req);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body).toMatchObject({
+      accessToken: "our-access-token",
+      expiresIn: 900,
+      user: {
+        id: "app-123",
+        email: "test@gmail.com",
+        name: "John Doe",
+      },
+    });
+
+    const cookies = getSetCookies(res);
+
+    expect(
+      cookies.some((c) => /^refresh_token=our-refresh-token/.test(c))
+    ).toBe(true);
+    expect(cookies.some((c) => /^rt_uid=app-123/.test(c))).toBe(true);
+  });
+
+  /* ---------- PHASE 3: SUPABASE ERROR CASCADE ---------- */
+
+  it("returns 401 for invalid credentials from Supabase", async () => {
+    supabaseMock.seedAuth({ invalidCredentials: true });
+
+    const req = new Request("http://localhost/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "test@example.com", password: "Pass123!" }),
+    });
+
+    const res = await POST(req);
+    const body = await res.json();
+
+    expect(res.status).toBe(401);
+    expect(body.error).toBe("Invalid login credentials");
+  });
+
+  it("returns 403 if email not confirmed", async () => {
+    supabaseMock.seedAuth({ emailNotConfirmed: true });
+
+    const req = new Request("http://localhost/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "test@example.com", password: "Pass123!" }),
+    });
+
+    const res = await POST(req);
+    const body = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(body.error).toBe("Email not confirmed");
+  });
+
+  it("returns 500 if Supabase returns an unknown error", async () => {
+    supabaseMock.seedAuth({ supabaseDown: true });
+
+    const req = new Request("http://localhost/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "test@example.com", password: "Pass123!" }),
+    });
+
+    const res = await POST(req);
+    const body = await res.json();
+
+    expect(res.status).toBe(500);
+    expect(body.error).toBe("Authentication service unavailable");
+  });
+
+  it("returns 500 if Supabase returns malformed session", async () => {
+    supabaseMock.seedAuth({
+      success: {
+        user: {
+          id: "app-123",
+          email: "test@gmail.com",
+          name: "John Doe",
+          role: ROLES.USER,
+          avatar_url: null,
+          email_verified: true,
+          created_at: "2024-01-01T00:00:00.000Z",
+          updated_at: "2024-01-01T00:00:00.000Z",
+        },
+      },
+      session: null,
+    });
+
+    const req = new Request("http://localhost/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "test@example.com",
+        password: "ValidPass1!",
+      }),
+    });
+
+    const res = await POST(req);
+    const body = await res.json();
+
+    expect(res.status).toBe(500);
+    expect(body.error).toBe("Login failed");
+  });
+
+  it("returns 500 if an unexpected exception occurs (try/catch path)", async () => {
+    supabaseMock.seedAuth({ throwError: { signInWithPassword: true } });
+
+    const req = new Request("http://localhost/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "test@example.com",
+        password: "ValidPass1!",
+      }),
+    });
+
+    const res = await POST(req);
+    const body = await res.json();
+
+    expect(res.status).toBe(500);
+    expect(body.error).toBe("An unexpected error occurred");
+  });
 });
