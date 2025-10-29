@@ -1,10 +1,10 @@
-import type { Database } from "@/types/supabase";
+import type { Supabase } from "./supabase";
 
 // Aliases for the `checklists` table
-export type Checklist = Database["public"]["Tables"]["checklists"]["Row"];
-export type NewChecklist = Database["public"]["Tables"]["checklists"]["Insert"];
+export type Checklist = Supabase.Database["public"]["Tables"]["checklists"]["Row"];
+export type NewChecklist = Supabase.Database["public"]["Tables"]["checklists"]["Insert"];
 export type UpdateChecklist =
-  Database["public"]["Tables"]["checklists"]["Update"];
+  Supabase.Database["public"]["Tables"]["checklists"]["Update"];
 export type ChecklistItem = {
   task: string;
   done: boolean;

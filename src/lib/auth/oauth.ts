@@ -6,15 +6,14 @@ export function buildGoogleAuthorizeUrl(redirectAfter: string = "/dashboard") {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   if (!origin) throw new Error("Cannot resolve window.origin");
 
-  // Supabase will append ?code=... to whatever redirect_to you provide.
-  // We embed redirectedFrom in redirect_to so your /auth/supabase/exchange can read it.
-  const exchangeUrl = new URL(`${origin}/auth/supabase/exchange`);
-  exchangeUrl.searchParams.set("redirectedFrom", redirectAfter);
+  const exchangeUrl = `${origin}/auth/supabase/exchange?redirectedFrom=${encodeURIComponent(
+    redirectAfter
+  )}`;
 
+  // Supabase builds the Google link internally and expects redirect_to param
   const authUrl = new URL(`${supabaseUrl}/auth/v1/authorize`);
   authUrl.searchParams.set("provider", "google");
-  authUrl.searchParams.set("redirect_to", exchangeUrl.toString());
+  authUrl.searchParams.set("redirect_to", exchangeUrl);
 
-  // Optional: authUrl.searchParams.set("scopes", "email profile openid");
   return authUrl.toString();
 }

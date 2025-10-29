@@ -1,9 +1,11 @@
 // src/types/supabase-augment.d.ts
-import "./supabase.ts";
+// import "./supabase.ts";
+
 import type { ChecklistItem } from "@/types/dbTypes";
+import type { Supabase } from "./supabase";
 
 // Extend the generated Supabase Database types
-declare module "@/types/supabase" {
+declare namespace Supabase {
   interface Database {
     public: {
       Tables: {

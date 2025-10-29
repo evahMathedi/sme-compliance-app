@@ -73,7 +73,7 @@ export async function login(
   email: string,
   password: string
 ): Promise<LoginResponse> {
-  return apiClient<LoginResponse>("/auth/login", {
+  return apiClient<LoginResponse>("/api/auth/login", {
     method: "POST",
     body: JSON.stringify({ email, password }),
   });
@@ -81,28 +81,23 @@ export async function login(
 
 export async function signup(
   email: string,
-  password: string
+  password: string,
+  confirmPassword: string
 ): Promise<SignupResponse> {
-  return apiClient<SignupResponse>("/auth/signup", {
+  return apiClient<SignupResponse>("/api/auth/signup", {
     method: "POST",
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, confirmPassword }),
   });
 }
 
 export async function logout(): Promise<LogoutResponse> {
-  return apiClient<LogoutResponse>("/auth/signout", {
-    method: "POST",
-  });
-}
-
-export async function refresh(): Promise<RefreshResponse> {
-  return apiClient<RefreshResponse>("/auth/refresh", {
+  return apiClient<LogoutResponse>("/api/auth/signout", {
     method: "POST",
   });
 }
 
 export async function bootstrap(): Promise<BootstrapResponse> {
-  return apiClient<BootstrapResponse>("/auth/bootstrap", {
+  return apiClient<BootstrapResponse>("/api/auth/bootstrap", {
     method: "GET",
   });
 }

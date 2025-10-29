@@ -6,8 +6,8 @@ function mustGet(name: string): string {
   return v;
 }
 
-const SUPABASE_URL = mustGet("SUPABASE_URL");
-const SUPABASE_SERVICE_ROLE_KEY = mustGet("SUPABASE_SERVICE_ROLE_KEY"); // keep secret
+const SUPABASE_URL = mustGet("NEXT_PUBLIC_SUPABASE_URL");
+const SUPABASE_SERVICE_ROLE_KEY = mustGet("SUPABASE_SERVICE_ROLE_KEY");
 
 export const supabaseAdmin = createClient(
   SUPABASE_URL,

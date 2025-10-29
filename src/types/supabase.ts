@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-namespace */
+
 export type Json =
   | string
   | number
@@ -6,94 +8,96 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[];
 
-export type Database = {
+export declare namespace Supabase {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "13.0.4";
+  export type Database = {
+    __InternalSupabase: {
+      PostgrestVersion: "13.0.4";
+    };
+    public: {
+      Tables: {
+        checklists: {
+          Row: {
+            created_at: string | null;
+            id: string;
+            items: Json;
+            summary: string | null;
+            title: string;
+            user_id: string;
+          };
+          Insert: {
+            created_at?: string | null;
+            id?: string;
+            items?: Json;
+            summary?: string | null;
+            title: string;
+            user_id: string;
+          };
+          Update: {
+            created_at?: string | null;
+            id?: string;
+            items?: Json;
+            summary?: string | null;
+            title?: string;
+            user_id?: string;
+          };
+          Relationships: [];
+        };
+        todos: {
+          Row: {
+            completed: boolean | null;
+            created_at: string;
+            id: number;
+            title: string | null;
+          };
+          Insert: {
+            completed?: boolean | null;
+            created_at?: string;
+            id?: number;
+            title?: string | null;
+          };
+          Update: {
+            completed?: boolean | null;
+            created_at?: string;
+            id?: number;
+            title?: string | null;
+          };
+          Relationships: [];
+        };
+      };
+      Views: {
+        [_ in never]: never;
+      };
+      Functions: {
+        bulk_toggle_items: {
+          Args:
+            | { checklist_id: string; done: boolean }
+            | { checklist_id: string; updates: Json };
+          Returns: {
+            created_at: string | null;
+            id: string;
+            items: Json;
+            summary: string | null;
+            title: string;
+            user_id: string;
+          };
+        };
+      };
+      Enums: {
+        [_ in never]: never;
+      };
+      CompositeTypes: {
+        [_ in never]: never;
+      };
+    };
   };
-  public: {
-    Tables: {
-      checklists: {
-        Row: {
-          created_at: string | null;
-          id: string;
-          items: Json;
-          summary: string | null;
-          title: string;
-          user_id: string;
-        };
-        Insert: {
-          created_at?: string | null;
-          id?: string;
-          items?: Json;
-          summary?: string | null;
-          title: string;
-          user_id: string;
-        };
-        Update: {
-          created_at?: string | null;
-          id?: string;
-          items?: Json;
-          summary?: string | null;
-          title?: string;
-          user_id?: string;
-        };
-        Relationships: [];
-      };
-      todos: {
-        Row: {
-          completed: boolean | null;
-          created_at: string;
-          id: number;
-          title: string | null;
-        };
-        Insert: {
-          completed?: boolean | null;
-          created_at?: string;
-          id?: number;
-          title?: string | null;
-        };
-        Update: {
-          completed?: boolean | null;
-          created_at?: string;
-          id?: number;
-          title?: string | null;
-        };
-        Relationships: [];
-      };
-    };
-    Views: {
-      [_ in never]: never;
-    };
-    Functions: {
-      bulk_toggle_items: {
-        Args:
-          | { checklist_id: string; done: boolean }
-          | { checklist_id: string; updates: Json };
-        Returns: {
-          created_at: string | null;
-          id: string;
-          items: Json;
-          summary: string | null;
-          title: string;
-          user_id: string;
-        };
-      };
-    };
-    Enums: {
-      [_ in never]: never;
-    };
-    CompositeTypes: {
-      [_ in never]: never;
-    };
-  };
-};
+}
 
-type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">;
+type DatabaseWithoutInternals = Omit<Supabase.Database, "__InternalSupabase">;
 
 type DefaultSchema = DatabaseWithoutInternals[Extract<
-  keyof Database,
+  keyof Supabase.Database,
   "public"
 >];
 
@@ -106,7 +110,7 @@ export type Tables<
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never
+    : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals;
 }
@@ -117,14 +121,14 @@ export type Tables<
     ? R
     : never
   : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
-      DefaultSchema["Views"])
-  ? (DefaultSchema["Tables"] &
-      DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
-      Row: infer R;
-    }
-    ? R
-    : never
-  : never;
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R;
+      }
+      ? R
+      : never
+    : never;
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
@@ -134,7 +138,7 @@ export type TablesInsert<
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never
+    : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals;
 }
@@ -144,12 +148,12 @@ export type TablesInsert<
     ? I
     : never
   : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-      Insert: infer I;
-    }
-    ? I
-    : never
-  : never;
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I;
+      }
+      ? I
+      : never
+    : never;
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
@@ -159,7 +163,7 @@ export type TablesUpdate<
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never
+    : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals;
 }
@@ -169,12 +173,12 @@ export type TablesUpdate<
     ? U
     : never
   : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-      Update: infer U;
-    }
-    ? U
-    : never
-  : never;
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U;
+      }
+      ? U
+      : never
+    : never;
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
@@ -184,14 +188,14 @@ export type Enums<
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never
+    : never = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals;
 }
   ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
-  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
-  : never;
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never;
 
 export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
@@ -201,14 +205,14 @@ export type CompositeTypes<
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never
+    : never = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals;
 }
   ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
   : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
-  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
-  : never;
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never;
 
 export const Constants = {
   public: {

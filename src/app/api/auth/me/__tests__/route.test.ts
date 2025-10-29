@@ -1,4 +1,12 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import {
+  describe,
+  it,
+  expect,
+  vi,
+  beforeEach,
+  afterEach,
+  type MockInstance,
+} from "vitest";
 import { NextRequest } from "next/server";
 
 // ✅ Mock requireUser and AuthError
@@ -14,8 +22,22 @@ vi.mock("@/lib/auth/requireUser", async (importOriginal) => {
 import { requireUser, AuthError } from "@/lib/auth/requireUser";
 import { GET } from "../route";
 
+const requireUserMock = vi.mocked(requireUser);
+
+let consoleErrorSpy: MockInstance<
+  Parameters<typeof console.error>,
+  ReturnType<typeof console.error>
+>;
+
 beforeEach(() => {
   vi.clearAllMocks();
+  consoleErrorSpy = vi
+    .spyOn(console, "error")
+    .mockImplementation(() => undefined);
+});
+
+afterEach(() => {
+  consoleErrorSpy.mockRestore();
 });
 
 describe("/api/auth/me", () => {
@@ -31,12 +53,11 @@ describe("/api/auth/me", () => {
       updated_at: "2024-01-01T00:00:00Z",
     };
 
-    (requireUser as ReturnType<typeof vi.fn>).mockResolvedValueOnce(fakeUser);
+    requireUserMock.mockResolvedValueOnce(fakeUser);
 
     const req = new NextRequest("http://localhost/api/auth/me");
     const res = await GET(req);
     const body = await res.json();
-    5;
 
     expect(res.status).toBe(200);
     expect(body).toEqual({ user: fakeUser });
@@ -44,9 +65,7 @@ describe("/api/auth/me", () => {
   });
 
   it("returns AuthError response with proper status and message", async () => {
-    (requireUser as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-      new AuthError("Unauthorized")
-    );
+    requireUserMock.mockRejectedValueOnce(new AuthError("Unauthorized"));
 
     const req = new NextRequest("http://localhost/api/auth/me");
     const res = await GET(req);
@@ -57,9 +76,7 @@ describe("/api/auth/me", () => {
   });
 
   it("returns 500 for unexpected errors", async () => {
-    (requireUser as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-      new Error("Boom")
-    );
+    requireUserMock.mockRejectedValueOnce(new Error("Boom"));
 
     const req = new NextRequest("http://localhost/api/auth/me");
     const res = await GET(req);

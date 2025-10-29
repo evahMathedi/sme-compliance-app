@@ -15,13 +15,13 @@ const mocks = vi.hoisted(() => {
   };
 });
 
-// ✅ Mock supabaseAdmin.auth.exchangeCodeForSession
-vi.mock("@/utils/supabase/supabaseAdmin", () => ({
-  supabaseAdmin: {
+// ✅ Mock cookie-aware Supabase client
+vi.mock("@/utils/supabase/routeClient", () => ({
+  createSupabaseRouteClient: () => ({
     auth: {
       exchangeCodeForSession: mocks.exchangeMock,
     },
-  },
+  }),
 }));
 
 // ✅ Mock ensureUserFromSupabaseAuth
@@ -36,12 +36,7 @@ vi.mock("@/services/tokenService", () => ({
   TokenReplayError: mocks.TokenReplayError,
 }));
 
-const {
-  exchangeMock,
-  ensureUserMock,
-  issueRefreshTokenMock,
-  TokenReplayError,
-} = mocks;
+const { exchangeMock, ensureUserMock, issueRefreshTokenMock } = mocks;
 
 // ✅ Helpers
 function hasGetSetCookie(
