@@ -1,4 +1,3 @@
-// /app/providers/AuthProvider.tsx
 "use client";
 
 import React, {
@@ -19,16 +18,27 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 interface AuthProviderProps {
   children: ReactNode;
+  initialUser?: AuthUser;
+  initialExpiresIn?: number;
 }
 
-export function AuthProvider({ children }: AuthProviderProps) {
-  const [user, setUser] = useState<AuthUser | null>(null);
+export function AuthProvider({
+  children,
+  initialUser,
+  initialExpiresIn,
+}: AuthProviderProps) {
+  const [user, setUser] = useState<AuthUser | null>(initialUser ?? null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(!initialUser);
 
-  // Keep a single refresh timer; always clear before scheduling a new one
+  const isAdmin = user?.role === "admin";
+  const isManager = user?.role === "manager";
+  const isUser = user?.role === "user";
+
+  // -------------------------------------------------
+  // Session and timing helpers
+  // -------------------------------------------------
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const refreshFnRef = useRef<(() => Promise<void>) | null>(null);
 
   const cancelRefreshTimer = useCallback(() => {
     if (refreshTimerRef.current) {
@@ -37,13 +47,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, []);
 
-  const scheduleRefresh = useCallback(
+  const scheduleRebootstrap = useCallback(
     (expiresInSeconds: number) => {
-      // Refresh a little early to avoid edge races
-      const bufferMs = 60_000; // 60s head-start
+      // Optional rebootstrap ahead of expiry (still useful)
+      const bufferMs = 60_000;
       const totalMs = Math.max(0, expiresInSeconds * 1000 - bufferMs);
-
-      // If token is very short-lived, fallback to 90% of lifetime (min 5s)
       const delayMs =
         expiresInSeconds <= 60
           ? Math.max(5_000, Math.floor(expiresInSeconds * 1000 * 0.9))
@@ -51,11 +59,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
       cancelRefreshTimer();
       refreshTimerRef.current = setTimeout(() => {
-        // Fire and forget; internal refresh handles errors and 401
-        void refreshFnRef.current?.();
+        void bootstrap(); // re-run bootstrap before expiry
       }, delayMs);
     },
-    [cancelRefreshTimer]
+    [] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const clearSession = useCallback(() => {
@@ -68,12 +75,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
     (nextUser: AuthUser, token: string, expiresIn: number) => {
       setUser(nextUser);
       setAccessToken(token);
-      scheduleRefresh(expiresIn);
+      if (expiresIn) scheduleRebootstrap(expiresIn);
     },
-    [scheduleRefresh]
+    [scheduleRebootstrap]
   );
 
-  // ---------- Public API methods (wired to authClient) ----------
+  // -------------------------------------------------
+  // Public API
+  // -------------------------------------------------
 
   const login = useCallback(
     async (email: string, password: string) => {
@@ -83,41 +92,20 @@ export function AuthProvider({ children }: AuthProviderProps) {
     [setSession]
   );
 
-  const signup = useCallback(async (email: string, password: string) => {
-    // This does NOT authenticate. UI should show res.message and possibly redirect.
-    await authClient.signup(email, password);
-  }, []);
+  const signup = useCallback(
+    async (email: string, password: string, confirmPassword: string) => {
+      await authClient.signup(email, password, confirmPassword);
+    },
+    []
+  );
 
   const logout = useCallback(async () => {
     try {
       await authClient.logout();
     } finally {
-      // Always clear local session, even if network hiccups
       clearSession();
     }
   }, [clearSession]);
-
-  const doRefresh = useCallback(async () => {
-    try {
-      const res = await authClient.refresh();
-      setSession(res.user, res.accessToken, res.expiresIn);
-    } catch (err) {
-      if (err instanceof AuthError && err.status === 401) {
-        // Refresh cookie is gone/invalid → log out silently
-        clearSession();
-        return;
-      }
-      // Bubble unexpected errors so UI can decide what to do
-      throw err;
-    }
-  }, [clearSession, setSession]);
-
-  useEffect(() => {
-    refreshFnRef.current = doRefresh;
-    return () => {
-      refreshFnRef.current = null;
-    };
-  }, [doRefresh]);
 
   const bootstrap = useCallback(async () => {
     setIsLoading(true);
@@ -126,11 +114,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
       setSession(res.user, res.accessToken, res.expiresIn);
     } catch (err) {
       if (err instanceof AuthError && err.status === 401) {
-        // No valid session; ensure clean slate
         clearSession();
       } else {
-        // Optional: log unexpected bootstrap errors
-        // console.error("bootstrap error", err)
         clearSession();
       }
     } finally {
@@ -138,12 +123,28 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, [clearSession, setSession]);
 
-  // Initial bootstrap on mount
+  // -------------------------------------------------
+  // Initialization
+  // -------------------------------------------------
+
   useEffect(() => {
+    if (initialUser) {
+      setIsLoading(false);
+      if (typeof initialExpiresIn === "number" && initialExpiresIn > 0) {
+        scheduleRebootstrap(initialExpiresIn);
+      }
+      return;
+    }
+
     void bootstrap();
-    // Clean up any pending timer when provider unmounts (rare, but correct)
     return () => cancelRefreshTimer();
-  }, [bootstrap, cancelRefreshTimer]);
+  }, [
+    initialUser,
+    initialExpiresIn,
+    bootstrap,
+    cancelRefreshTimer,
+    scheduleRebootstrap,
+  ]);
 
   const isAuthenticated = !!user && !isLoading;
 
@@ -153,10 +154,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
       accessToken,
       isLoading,
       isAuthenticated,
+      isAdmin,
+      isManager,
+      isUser,
       login,
       signup,
       logout,
-      refresh: doRefresh,
       bootstrap,
     }),
     [
@@ -164,10 +167,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
       accessToken,
       isLoading,
       isAuthenticated,
+      isAdmin,
+      isManager,
+      isUser,
       login,
       signup,
       logout,
-      doRefresh,
       bootstrap,
     ]
   );

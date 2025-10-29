@@ -1,8 +1,8 @@
 // src/app/auth/supabase/exchange/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { supabaseAdmin } from "@/utils/supabase/supabaseAdmin";
 import { ensureUserFromSupabaseAuth } from "@/services/userService";
 import { issueRefreshToken, TokenReplayError } from "@/services/tokenService";
+import { createSupabaseRouteClient } from "@/utils/supabase/routeClient";
 
 export async function GET(request: NextRequest) {
   try {
@@ -17,9 +17,8 @@ export async function GET(request: NextRequest) {
     }
 
     // 1) Exchange Supabase session
-    const { data, error } = await supabaseAdmin.auth.exchangeCodeForSession(
-      code
-    );
+    const supabase = await createSupabaseRouteClient();
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 
     if (error || !data?.session?.access_token || !data.user) {
       return NextResponse.redirect(

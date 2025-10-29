@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabaseAdmin } from "@/utils/supabase/supabaseAdmin";
 import { isValidEmail, validatePassword } from "@/lib/validation/auth";
+import { createSupabaseRouteClient } from "@/utils/supabase/routeClient";
 
 export async function POST(request: NextRequest) {
   try {
@@ -35,12 +35,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ errors }, { status: 400 });
     }
 
+    // Use a cookie-backed Supabase client so PKCE flow can persist state
+    const supabase = await createSupabaseRouteClient();
+
     // ✅ Instead of /api/auth/callback, use /auth/supabase/exchange
     const origin = request.nextUrl.origin;
     const emailRedirectTo = `${origin}/auth/supabase/exchange?redirectedFrom=/dashboard`;
 
     // ✅ Sign up user with Supabase
-    const { data, error } = await supabaseAdmin.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {

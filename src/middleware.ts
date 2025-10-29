@@ -6,6 +6,8 @@ import {
   refreshLimiter,
   forgotPasswordLimiter,
 } from "@/utils/rateLimit";
+import { Role } from "./utils/auth/rbac";
+import { verifyAccessTokenEdge } from "@/utils/auth/verifyAccessTokenEdge";
 
 ////////////////////////////////////////////////////////////////////////////////
 // 1) PROTECTED ROUTES CONFIG
@@ -15,6 +17,9 @@ const PROTECTED_PATHS = [
   "/api/dashboard",
   "/api/user",
   "/api/projects",
+  "/app",
+  "/admin",
+  "/manager",
 ];
 
 function isProtectedRoute(path: string) {
@@ -143,24 +148,105 @@ export async function middleware(request: NextRequest) {
     if (status === "unverified") {
       return redirectToVerifyEmail(request);
     }
+
+    // ROLE-BASED PROTECTION
+    const requiredRoles = getRequiredRoles(path);
+    if (requiredRoles) {
+      const accessToken = request.cookies.get("sb-access-token")?.value;
+      let minimalUser: {
+        id: string;
+        email: string;
+        role: string;
+        email_verified?: boolean;
+      } | null = null;
+      let exp: number | null = null;
+
+      // if (!accessToken) {
+      //   return redirectToLogin(request);
+      // }
+
+      try {
+        if (accessToken) {
+          const payload = verifyAccessTokenEdge(accessToken);
+
+          if (payload) {
+            // Construct a **minimal** user payload — no PII beyond what your app already shows in UI
+            minimalUser = {
+              id: payload.sub,
+              email: payload.email,
+              role: payload.role,
+              email_verified: payload.email_verified ?? true,
+            };
+            exp = typeof payload.exp === "number" ? payload.exp : null;
+          }
+
+          const userRole = (payload as { role?: Role }).role ?? "user";
+
+          if (!requiredRoles.includes(userRole)) {
+            return NextResponse.redirect(
+              new URL("/components/not-authorized", request.url)
+            );
+          }
+        }
+      } catch {
+        // ignore; headers simply will not be set
+      }
+
+      const res = NextResponse.next();
+
+      // Attach only if present
+      if (minimalUser) res.headers.set("x-user", JSON.stringify(minimalUser));
+      if (exp) res.headers.set("x-exp", String(exp));
+
+      return res;
+    }
+
     return NextResponse.next();
   }
-
-  return NextResponse.next();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// 5) MATCHER
+// 5) ROUTES AND WHO CAN ACCESS THEM
+////////////////////////////////////////////////////////////////////////////////
+const ROLE_RULES: Record<string, Role[]> = {
+  "/admin": ["admin"],
+  "/manager": ["manager", "admin"],
+  "/app": ["user", "manager", "admin"], // all logged-in users
+};
+
+// ✅ Utility to find which rule matches a path
+function getRequiredRoles(pathname: string): Role[] | null {
+  const rule = Object.entries(ROLE_RULES).find(([prefix]) =>
+    pathname.startsWith(prefix)
+  );
+  return rule ? rule[1] : null;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// 6) MATCHER
 ////////////////////////////////////////////////////////////////////////////////
 export const config = {
   matcher: [
-    "/auth/login",
-    "/auth/signup",
-    "/auth/refresh",
-    "/auth/forgot-password",
+    "/api/auth/login",
+    "/api/auth/signup",
+    "/api/auth/refresh",
+    "/api/auth/forgot-password",
+    "/app/:path*",
+    "/admin/:path*",
+    "/manager/:path*",
     "/dashboard/:path*",
     "/api/dashboard/:path*",
     "/api/user/:path*",
     "/api/projects/:path*",
   ],
+};
+
+////////////////////////////////////////////////////////////////////////////////
+// 7) EXPORT HELPERS
+////////////////////////////////////////////////////////////////////////////////
+export {
+  isProtectedRoute,
+  checkSessionAndVerification,
+  redirectToLogin,
+  redirectToVerifyEmail,
 };

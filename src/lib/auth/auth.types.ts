@@ -31,18 +31,24 @@ export interface AuthContextValue {
   accessToken: string | null;
   isLoading: boolean;
   isAuthenticated: boolean;
+  isAdmin: boolean;
+  isManager: boolean;
+  isUser: boolean;
   login: (email: string, password: string) => Promise<void>;
-  signup: (email: string, password: string) => Promise<void>;
+  signup: (
+    email: string,
+    password: string,
+    confirmPassword: string
+  ) => Promise<void>;
   logout: () => Promise<void>;
-  refresh: () => Promise<void>;
   bootstrap: () => Promise<void>;
 }
 
 export interface AppJwtPayload extends DefaultJwtPayload {
   sub: string;
   email: string;
-  email_verified: boolean;
   role: Role;
+  email_verified?: boolean;
 }
 
 export interface JwtUser {
@@ -61,7 +67,6 @@ export interface DecodedJwt {
   iat: number;
   exp: number;
 }
-
 
 export interface TokenMeta {
   userAgent?: string | null;

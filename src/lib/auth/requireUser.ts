@@ -43,7 +43,7 @@ export async function requireUser(request: NextRequest): Promise<AuthUser> {
     id: payload.sub,
     email: payload.email,
     name: null, // JWT does not store name
-    email_verified: payload.email_verified,
+    email_verified: payload.email_verified ?? false,
     role: payload.role,
   };
 

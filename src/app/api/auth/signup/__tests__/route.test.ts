@@ -1,25 +1,27 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 
-// ✅ 1) MOCK supabaseAdmin BEFORE importing the route
-vi.mock("@/utils/supabase/supabaseAdmin", () => {
-  return {
-    supabaseAdmin: {
-      auth: {
-        signUp: vi.fn(),
-      },
+const { mockSignUp, mockCreateSupabaseRouteClient } = vi.hoisted(() => {
+  const signUp = vi.fn();
+  const createClient = vi.fn(() => ({
+    auth: {
+      signUp,
     },
-  };
+  }));
+  return { mockSignUp: signUp, mockCreateSupabaseRouteClient: createClient };
 });
+
+vi.mock("@/utils/supabase/routeClient", () => ({
+  createSupabaseRouteClient: mockCreateSupabaseRouteClient,
+}));
 
 // ✅ 2) Use real email/password validation (no mocks needed)
 import { POST } from "../route";
-import { supabaseAdmin } from "@/utils/supabase/supabaseAdmin";
-const mockSignUp = supabaseAdmin.auth.signUp as import("vitest").Mock;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  process.env.NODE_ENV === "test";
+  mockSignUp.mockReset();
+  mockCreateSupabaseRouteClient.mockClear();
 });
 
 describe("/api/auth/signup (NEW VERSION)", () => {

@@ -1,3 +1,5 @@
+export const runtime = "nodejs";
+
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/utils/supabase/supabaseAdmin";
 import { ensureUserFromSupabaseAuth } from "@/services/userService";
