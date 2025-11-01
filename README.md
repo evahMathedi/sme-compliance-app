@@ -72,3 +72,146 @@ KV_REST_API_TOKEN=
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 
+
+🧱 SME Compliance App — Phase 0: Authentication & Infrastructure
+
+Goal: Establish a secure, typed, tested, and edge-safe foundation for the SME Compliance App before feature development.
+
+✅ What’s Built
+
+Core stack
+
+Next.js 15 (App Router, Edge Runtime)
+
+Supabase Auth (email + password with verification, Google OAuth)
+
+JWT-based sessions (custom tokens, signed with JWT_SECRET)
+
+Supabase SSR client integration (routeClient, supabaseBrowser, supabaseAdmin)
+
+Rate-limiting via Upstash KV
+
+Vitest unit tests for middleware + API routes
+
+Edge-safe middleware enforcing auth + RBAC
+
+Typed React AuthProvider with bootstrap + session refresh
+
+Pre-commit hooks running ESLint, TypeScript, and tests
+
+🧩 Architecture Overview
+Authentication Flow
+
+1. User Signup
+
+   POST /api/auth/signup
+
+   Validates email & password locally.
+
+   Creates user via supabaseAdmin.auth.signUp.
+
+   Sends Supabase email verification with redirect → /auth/supabase/exchange?redirectedFrom=/dashboard.
+
+2. Email Verification
+
+   Supabase redirects verified users to /auth/supabase/exchange.
+
+   Exchange route creates the local user record (if missing) and issues JWTs.
+
+3. Login
+
+   POST /api/auth/login authenticates with Supabase, sets cookies, and issues JWT access token.
+
+4. Session Management
+
+   Middleware validates JWT on every request.
+
+   SessionBridge injects user headers for SSR.
+
+   AuthProvider hydrates client state and silently re-boots session.
+
+5. Logout
+
+   POST /api/auth/signout clears cookies and revokes token.
+
+🧠 Key Design Decisions
+
+Edge middleware used for early auth enforcement → faster rejection on invalid tokens.
+
+JWTs include email_verified, role, and exp for instant RBAC checks.
+
+Supabase clients separated by context:
+
+supabaseAdmin → server-only with Service Role Key.
+
+routeClient → API routes with SSR cookies.
+
+supabaseBrowser → client components.
+
+Bootstrap flow replaces refresh endpoint:
+
+Detects valid session and re-hydrates user silently.
+
+Upstash rate-limiting used to throttle login attempts per IP address.
+
+⚙️ Environment Variables
+
+Create an .env.local file with:
+
+SUPABASE_URL=<project-url>
+SUPABASE_ANON_KEY=<public-anon-key>
+SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
+NEXT_PUBLIC_SUPABASE_URL=<project-url>
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<public-anon-key>
+JWT_SECRET=<uuid-or-secret>
+KV_REST_API_URL=<upstash-url>
+KV_REST_API_TOKEN=<upstash-token>
+GOOGLE_CLIENT_ID=<google-client-id>
+GOOGLE_CLIENT_SECRET=<google-client-secret>
+DATABASE_URL=<supabase-postgres-url>
+
+Note:
+The service role key is used only in API routes; never expose it client-side.
+
+🧪 Testing & Verification
+
+Vitest covers:
+
+    Middleware (JWT validation, rate limit, redirection)
+
+    Auth API routes (/signup, /login, /bootstrap)
+
+Manual Tests
+
+    Email/password signup ✅
+
+    Email verification redirect ✅
+
+    Login/logout ✅
+
+    Password reset flow ✅
+
+    Google OAuth ✅
+
+Build verification
+
+    npm run build passes type-check + lint cleanly.
+
+🧱 Current Structure (Simplified)
+
+src/
+├ app/
+│ ├ api/auth/… # API routes
+│ ├ auth/supabase/exchange/ # Email verification redirect
+│ ├ components/ # UI + auth forms
+│ ├ dashboard/ # Protected user area
+│ └ layout.tsx # Global layout
+├ lib/auth/ # Auth client logic
+├ providers/AuthProvider.tsx # Session context
+├ utils/supabase/ # Supabase clients
+├ utils/auth/verifyAccessTokenEdge.ts
+├ hooks/useSidebarState.ts
+├ middleware.ts
+└ types/
+├ supabase.ts
+└ supabase-augment.d.ts

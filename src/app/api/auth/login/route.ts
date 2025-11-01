@@ -10,10 +10,35 @@ import {
 } from "@/services/tokenService";
 import { validateCredentials } from "@/lib/validation/auth";
 import type { AuthUser } from "@/lib/auth/auth.types";
+import { loginLimiter } from "@/utils/rateLimit";
 
 export async function POST(request: Request) {
   try {
-    const { email, password } = await request.json();
+    const body = await request.json();
+    const email = typeof body.email === "string" ? body.email : "";
+    const password = typeof body.password === "string" ? body.password : "";
+
+    // ✅ Rate limiting section
+    const ip =
+      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      request.headers.get("x-real-ip") ||
+      request.headers.get("cf-connecting-ip") ||
+      "unknown";
+
+    const limiterKey = `${ip}:${email.toLowerCase()}`;
+
+    const { success, remaining, reset } = await loginLimiter.limit(limiterKey);
+
+    if (!success) {
+      return NextResponse.json(
+        {
+          error: "Too many login attempts. Try again later.",
+          remaining,
+          reset,
+        },
+        { status: 429 }
+      );
+    }
 
     // ✅ 1) Validate input
     const errors = validateCredentials(email, password);
@@ -75,11 +100,7 @@ export async function POST(request: Request) {
     // ✅ 5) Issue your own refresh token (DB-based)
     const refreshToken = await issueRefreshToken(appUser.id, {
       userAgent: request.headers.get("user-agent") ?? undefined,
-      ip:
-        request.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
-        request.headers.get("x-real-ip") ||
-        request.headers.get("cf-connecting-ip") ||
-        undefined,
+      ip,
     });
 
     // ✅ 6) Build response JSON

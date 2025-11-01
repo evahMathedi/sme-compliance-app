@@ -8,6 +8,7 @@ import type {
   TokenMeta,
   RefreshTokenRow,
 } from "@/lib/auth/auth.types";
+import { redis } from "@/utils/redis";
 
 // ---------- ENV + CONFIG ----------
 
@@ -39,12 +40,16 @@ export class TokenReplayError extends Error {
 
 // ---------- ACCESS TOKENS (JWT) ----------
 
-export function signAccessToken(user: AppUser): string {
+export async function signAccessToken(user: AppUser): Promise<string> {
+  const globalVersion = await getCurrentGlobalVersion();
+
   const payload: AppJwtPayload = {
     sub: user.id,
     email: user.email,
     email_verified: user.email_verified,
     role: user.role ?? "user",
+    role_version: user.role_version,
+    global_version: globalVersion,
     // add "role", "org", etc. sparingly if needed
   };
 
@@ -56,13 +61,24 @@ export function signAccessToken(user: AppUser): string {
   return jwt.sign(payload, JWT_SECRET, opts);
 }
 
-export function verifyAccessToken(token: string): AppJwtPayload {
+export async function verifyAccessToken(token: string): Promise<AppJwtPayload> {
   try {
-    return jwt.verify(token, process.env.JWT_SECRET!) as AppJwtPayload;
-  } catch {
-    throw new Error("Invalid or expired token");
+    const decoded = jwt.verify(token, JWT_SECRET) as AppJwtPayload;
+
+    const currentGlobalVersion = await getCurrentGlobalVersion();
+
+    if (decoded.global_version !== currentGlobalVersion) {
+      throw new Error("Token invalidated by global revocation");
+    }
+
+    return decoded;
+  } catch (err) {
+    throw new Error(
+      err instanceof Error ? err.message : "Invalid or expired token"
+    );
   }
 }
+
 export function accessTokenExpiresInSeconds(): number {
   return ACCESS_TOKEN_TTL;
 }
@@ -243,4 +259,17 @@ export async function invalidateRefreshToken(
     `,
     [userId, tokenHash]
   );
+}
+
+/** Cache global version for speed */
+async function getCurrentGlobalVersion(): Promise<number> {
+  const cached = await redis.get<number>("global_token_version");
+  if (cached) return cached;
+
+  const { rows } = await db.query<{ global_version: number }>(
+    "SELECT global_version FROM public.global_token_state WHERE id = TRUE"
+  );
+  const version = rows[0]?.global_version ?? 1;
+  await redis.set("global_token_version", version, { ex: 300 }); // cache 5 min
+  return version;
 }

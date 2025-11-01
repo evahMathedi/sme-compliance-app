@@ -10,6 +10,7 @@ export interface AuthUser {
 
   // future-proof optional fields:
   role?: Role;
+  role_version?: number;
   avatar_url?: string | null;
   created_at?: string;
   updated_at?: string;
@@ -20,6 +21,7 @@ export interface DBUser {
   email: string;
   name: string | null;
   email_verified: boolean;
+  role_version?: number;
   role: string | null;
   avatar_url: string | null;
   created_at: Date | string;
@@ -49,6 +51,8 @@ export interface AppJwtPayload extends DefaultJwtPayload {
   email: string;
   role: Role;
   email_verified?: boolean;
+  role_version?: number;
+  global_version?: number;
 }
 
 export interface JwtUser {
@@ -56,6 +60,7 @@ export interface JwtUser {
   email: string;
   email_verified: boolean;
   role?: Role;
+  role_version?: number;
   // extend with role/org if you want to embed minimal claims
 }
 
@@ -63,6 +68,7 @@ export interface DecodedJwt {
   sub: string;
   email: string;
   email_verified: boolean;
+  role_version?: number;
   role?: Role;
   iat: number;
   exp: number;

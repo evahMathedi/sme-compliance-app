@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "./requireAuth";
 import { AuthUser } from "@/lib/auth/auth.types";
+import { roleHasPermission } from "@/services/permissionService";
 
 /* =========================
    Roles (single source of truth)
@@ -36,18 +37,6 @@ export const PERMISSION_ROLE_MAP: Record<Permission, Role[]> = {
 };
 
 /* =========================
-   Core check
-   ========================= */
-export function roleHasPermission(
-  role: Role | undefined,
-  permission: Permission
-): boolean {
-  if (!role) return false;
-  const allowed = PERMISSION_ROLE_MAP[permission] ?? [];
-  return allowed.includes(role);
-}
-
-/* =========================
    Middleware-style requirePermission (manual use)
    Returns { user } on success OR a NextResponse (401/403) on failure.
    ========================= */
@@ -60,7 +49,8 @@ export async function requirePermission(
 
   const { user } = auth;
   const role = user.role;
-  if (!roleHasPermission(role, permission)) {
+  const allowed = await roleHasPermission(role, permission);
+  if (!allowed) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -92,7 +82,10 @@ export function withPermissions(
     const { user } = auth;
     const role = user.role;
 
-    const ok = permissions.every((p) => roleHasPermission(role, p));
+    const checks = await Promise.all(
+      permissions.map((p) => roleHasPermission(role, p))
+    );
+    const ok = checks.every(Boolean);
     if (!ok) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     return handler(user, request);

@@ -11,6 +11,14 @@ import { createSupabaseMock } from "@/test-utils/mockSupabase";
 import { POST } from "../route";
 import { ROLES } from "@/utils/auth/rbac";
 
+const loginLimiterMock = vi.hoisted(() => ({
+  limit: vi.fn(),
+}));
+
+vi.mock("@/utils/rateLimit", () => ({
+  loginLimiter: loginLimiterMock,
+}));
+
 // ✅ Mock our services
 vi.mock("@/services/userService", () => ({
   ensureUserFromSupabaseAuth: vi.fn(),
@@ -79,6 +87,11 @@ beforeAll(() => {
 beforeEach(() => {
   supabaseMock.auth.__reset();
   vi.clearAllMocks();
+  loginLimiterMock.limit.mockResolvedValue({
+    success: true,
+    remaining: 5,
+    reset: Date.now() + 60_000,
+  });
 });
 
 afterEach(() => {

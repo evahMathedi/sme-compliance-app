@@ -10,6 +10,16 @@ import {
 import type { AuthUser } from "@/lib/auth/auth.types";
 import { createSupabaseMock } from "@/test-utils/mockSupabase";
 
+const roleHasPermissionMock = vi.hoisted(() =>
+  vi.fn(async (role: Role | string | undefined, permission: string) => {
+    return Boolean(role) && Boolean(permission);
+  })
+);
+
+vi.mock("@/services/permissionService", () => ({
+  roleHasPermission: roleHasPermissionMock,
+}));
+
 // Dummy handler
 const okHandler = async () => new NextResponse("OK", { status: 200 });
 
@@ -19,7 +29,11 @@ vi.mock("@/utils/supabase/server", () => ({
   createClient: vi.fn(() => supabaseMock),
 }));
 
-beforeEach(() => supabaseMock.auth.__reset());
+beforeEach(() => {
+  supabaseMock.auth.__reset();
+  vi.clearAllMocks();
+  roleHasPermissionMock.mockResolvedValue(false);
+});
 
 function seedAuthenticatedUser(role: Role) {
   const supabaseUser = {
@@ -68,6 +82,7 @@ describe("RBAC wrappers", () => {
   it("200 when role has permission", async () => {
     // authenticated admin
     seedAuthenticatedUser(ROLES.ADMIN);
+    roleHasPermissionMock.mockResolvedValue(true);
 
     const route = withPermission(PERMISSIONS.USER_DELETE, okHandler);
     const res = await route(makeReq());
