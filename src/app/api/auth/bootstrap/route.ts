@@ -10,6 +10,8 @@ import {
 import db from "@/db";
 import type { AuthUser, DBUser } from "@/lib/auth/auth.types";
 import { Role } from "@/utils/auth/rbac";
+import { bootstrapLimiter } from "@/utils/rateLimit";
+import { logAudit } from "@/services/auditService";
 
 const validRoles: Role[] = ["user", "manager", "admin"];
 
@@ -25,6 +27,7 @@ function mapDbUserToAuthUser(row: DBUser): AuthUser {
     name: row.name,
     email_verified: row.email_verified,
     role: normalizedRole,
+    role_version: row.role_version,
     avatar_url: row.avatar_url ?? null,
     created_at:
       typeof row.created_at === "string"
@@ -50,6 +53,28 @@ function parseCookies(req: Request | NextRequest): Record<string, string> {
 
 export async function GET(request: NextRequest) {
   try {
+    const ip =
+      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      request.headers.get("x-real-ip") ||
+      request.headers.get("cf-connecting-ip") ||
+      "unknown";
+
+    const uid = request.cookies.get("rt_uid")?.value ?? "anonymous";
+    const limiterKey = `${ip}:${uid}`;
+
+    const { success, remaining, reset } =
+      await bootstrapLimiter.limit(limiterKey);
+    if (!success) {
+      return NextResponse.json(
+        {
+          error: "Too many refresh attempts. Please slow down.",
+          remaining,
+          reset,
+        },
+        { status: 429 }
+      );
+    }
+
     // ✅ 1) Parse cookies
     const cookies = parseCookies(request);
     const presentedRefresh = cookies["refresh_token"];
@@ -84,10 +109,27 @@ export async function GET(request: NextRequest) {
     );
 
     const dbUser = rows[0];
-    if (!dbUser) {
-      throw new Error("User not found during bootstrap");
-    }
+    if (!dbUser) throw new Error("User not found during bootstrap");
 
+    // 3b) Fetch user role via RPC
+    await db.query(`SET request.jwt.claim.sub = '${userId}';`); // to respect RLS context
+    const { rows: roleRows } = await db.query<{
+      role_name: string;
+      role_version: number;
+    }>(
+      `
+      SELECT r.name AS role_name, ur.role_version
+      FROM public.user_roles ur
+      JOIN public.roles r ON ur.role_id = r.id
+      WHERE ur.user_id = $1
+      LIMIT 1;
+  `,
+      [userId]
+    );
+
+    const roleFromDb = roleRows[0]?.role_name ?? "user";
+
+    dbUser.role = roleFromDb;
     // ✅ 4) Normalize to AuthUser shape
     const user: AuthUser = mapDbUserToAuthUser(dbUser);
 
@@ -120,6 +162,18 @@ export async function GET(request: NextRequest) {
       path: "/",
       maxAge: 60 * 60 * 24 * 30,
     });
+
+    await logAudit(
+      user.id,
+      "session_refreshed",
+      {
+        old_refresh_token: presentedRefresh,
+        new_refresh_token: newRefresh,
+        role: user.role,
+        role_version: user.role_version,
+      },
+      request
+    );
 
     return res;
   } catch (err) {

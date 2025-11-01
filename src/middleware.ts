@@ -3,7 +3,6 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   loginLimiter,
   signupLimiter,
-  refreshLimiter,
   forgotPasswordLimiter,
 } from "@/utils/rateLimit";
 import { Role } from "./utils/auth/rbac";
@@ -123,12 +122,6 @@ export async function middleware(request: NextRequest) {
   if (path === "/auth/signup") {
     const ip = getIp(request);
     const ipRes = await signupLimiter.limit(ip);
-    if (!ipRes.success) return tooMany(ipRes.reset, ipRes.remaining);
-  }
-
-  if (path === "/auth/refresh") {
-    const ip = getIp(request);
-    const ipRes = await refreshLimiter.limit(ip);
     if (!ipRes.success) return tooMany(ipRes.reset, ipRes.remaining);
   }
 

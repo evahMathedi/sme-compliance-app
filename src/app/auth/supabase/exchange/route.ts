@@ -4,6 +4,7 @@ import { ensureUserFromSupabaseAuth } from "@/services/userService";
 import { issueRefreshToken, TokenReplayError } from "@/services/tokenService";
 import { createSupabaseRouteClient } from "@/utils/supabase/routeClient";
 
+
 export async function GET(request: NextRequest) {
   try {
     const code = request.nextUrl.searchParams.get("code");
@@ -27,6 +28,7 @@ export async function GET(request: NextRequest) {
     }
 
     const sbUser = data.user;
+   
 
     // 2) Make sure user exists in OUR DB
     const appUser = await ensureUserFromSupabaseAuth({

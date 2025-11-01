@@ -139,6 +139,10 @@ describe("/api/auth/bootstrap", () => {
       updated_at: new Date("2024-01-01T00:00:00.000Z"),
     };
     queryMock.mockResolvedValueOnce({ rows: [mockDbUser] });
+    queryMock.mockResolvedValueOnce({ rows: [] });
+    queryMock.mockResolvedValueOnce({
+      rows: [{ role_name: "user", role_version: 1 }],
+    });
     (signAccessToken as import("vitest").Mock).mockReturnValue(
       "our-access-token"
     );

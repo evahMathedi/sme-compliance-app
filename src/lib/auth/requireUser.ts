@@ -34,7 +34,7 @@ export async function requireUser(request: NextRequest): Promise<AuthUser> {
 
   let payload;
   try {
-    payload = verifyAccessToken(token); // ✅ DecodedJwt
+    payload = await verifyAccessToken(token); // ✅ DecodedJwt
   } catch {
     throw new AuthError("Invalid or expired access token");
   }
