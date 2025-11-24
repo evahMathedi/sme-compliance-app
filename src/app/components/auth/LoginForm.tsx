@@ -6,7 +6,7 @@ import { useAuth } from "@/providers/AuthProvider";
 import { supabaseBrowser } from "@/utils/supabase/supabaseBrowser";
 
 export default function LoginForm() {
-  const { login, isLoading } = useAuth();
+  const { login, setUser, isLoading } = useAuth();
   const router = useRouter();
   const search = useSearchParams();
 
@@ -21,7 +21,13 @@ export default function LoginForm() {
     e.preventDefault();
     setErr(null);
     try {
-      await login(email, password);
+      // 🔹 Perform login (this sets session + token)
+      const res = await login(email, password);
+
+      // 🔹 Update user context explicitly for UI sync
+      if (res?.user) setUser(res.user);
+
+      // 🔹 Redirect once authenticated
       router.replace(redirect);
     } catch (e) {
       if (e instanceof Error) {
@@ -34,17 +40,17 @@ export default function LoginForm() {
 
   async function googleLogin() {
     const supabase = supabaseBrowser();
-
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
         redirectTo: `${window.location.origin}/auth/supabase/exchange?redirectedFrom=${redirect}`,
       },
     });
+
     if (error) {
       console.error("Google login failed:", error);
     } else if (data?.url) {
-      window.location.href = data.url; // redirect to Google's consent screen
+      window.location.href = data.url;
     }
   }
 

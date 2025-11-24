@@ -2,17 +2,13 @@
 import { vi } from "vitest";
 import { MockError } from "./types";
 import type { AuthUser } from "@/lib/auth/auth.types";
+import type { Mock } from "vitest";
 
 /* ---------------------------------- */
 /* 1) TableMock types & factory        */
 /* ---------------------------------- */
 
 type MethodResult<T> = { data: T | null; error: MockError };
-type ChainableTableMock<T> = TableMock<T> & {
-  then?: (
-    onResolve: (value: { data: T | null; error: MockError }) => unknown
-  ) => Promise<unknown>;
-};
 
 const defaultMockUser: AuthUser = {
   id: "test-user",
@@ -49,12 +45,24 @@ function getMockUser(user?: Partial<AuthUser> | null): AuthUser | null {
   };
 }
 
+type SelectChain<T> = {
+  eq: (...args: unknown[]) => SelectChain<T>;
+  order: (...args: unknown[]) => SelectChain<T>;
+  range: (...args: unknown[]) => SelectChain<T>;
+  single: () => Promise<MethodResult<T>>;
+  then: (
+    resolve: (value: MethodResult<T>) => unknown
+  ) => Promise<unknown>;
+};
+
 export type TableMock<T = unknown> = {
-  select: (...args: unknown[]) => TableMock<T>;
+  select: (...args: unknown[]) => SelectChain<T>;
   delete: (...args: unknown[]) => TableMock<T>;
   insert: (...args: unknown[]) => TableMock<T>;
   update: (...args: unknown[]) => TableMock<T>;
   eq: (...args: unknown[]) => TableMock<T>;
+  order: (...args: unknown[]) => TableMock<T>;
+  range: (...args: unknown[]) => TableMock<T>;
   single: () => Promise<{ data: T | null; error: MockError }>;
   __seed: (data: T | null, error?: MockError) => void; // internal seed
   __seedMethod: (
@@ -73,52 +81,77 @@ export function createTableMock<T = unknown>(): TableMock<T> {
   let lastMethod: string | null = null;
   let primaryOperation: "select" | "update" | "insert" | "delete" | null = null;
 
-  type TableMockInternal = TableMock<T> & {
-    _methodResults?: Record<string, MethodResult<T>>;
+  const tbl: Partial<TableMock<T>> = {};
+
+  const makeChainable = (): SelectChain<T> => {
+    const chain: SelectChain<T> = {
+      eq: vi.fn((..._args: unknown[]) => chain),
+      order: vi.fn((..._args: unknown[]) => chain),
+      range: vi.fn((..._args: unknown[]) => chain),
+      single: vi.fn(async () => {
+        const method = primaryOperation || lastMethod || "select";
+        const result = methodResults[method] || defaultResult;
+        primaryOperation = null;
+        lastMethod = null;
+        return result;
+      }),
+      then: (
+        resolve: (value: { data: T | null; error: MockError }) => unknown
+      ) =>
+        Promise.resolve(
+          resolve(methodResults["select"] || defaultResult)
+        ),
+    };
+    return chain;
   };
 
-  const tbl: Partial<TableMockInternal> = {};
-  tbl._methodResults = methodResults;
-
-  const chain = (method: "select" | "update" | "insert" | "delete" | "eq") => {
-    lastMethod = method;
-    if (method === "update" || method === "insert" || method === "delete") {
-      primaryOperation = method;
-    }
-    return tbl as TableMock<T>;
-  };
-
-  tbl.insert = vi.fn(() => chain("insert"));
-  tbl.update = vi.fn(() => chain("update"));
-  tbl.delete = vi.fn(() => chain("delete"));
-  tbl.eq = vi.fn(() => tbl as TableMock<T>);
+  const chain = makeChainable();
 
   tbl.select = vi.fn(() => {
     lastMethod = "select";
-
-    const chainable = tbl as ChainableTableMock<T>;
-
-    chainable.then = (onResolve) => {
-      const result = methodResults[lastMethod ?? "select"] ?? defaultResult;
-      return Promise.resolve(onResolve(result));
-    };
-
-    return chainable;
+    return chain;
   });
 
-  tbl.single = vi.fn(() => {
+  tbl.insert = vi.fn(() => {
+    lastMethod = "insert";
+    primaryOperation = "insert";
+    return tbl as TableMock<T>;
+  });
+
+  tbl.update = vi.fn(() => {
+    lastMethod = "update";
+    primaryOperation = "update";
+    return tbl as TableMock<T>;
+  });
+
+  tbl.delete = vi.fn(() => {
+    lastMethod = "delete";
+    primaryOperation = "delete";
+    return tbl as TableMock<T>;
+  });
+
+  tbl.eq = vi.fn(() => tbl as TableMock<T>);
+  tbl.order = vi.fn(() => tbl as TableMock<T>);
+  tbl.range = vi.fn(() => tbl as TableMock<T>);
+
+  tbl.single = vi.fn(async () => {
     const method = primaryOperation || lastMethod || "select";
     const result = methodResults[method] || defaultResult;
     primaryOperation = null;
     lastMethod = null;
-    return Promise.resolve(result);
+    return result;
   });
 
   tbl.__seed = (data: T | null, error?: MockError) => {
     defaultResult = { data, error: error ?? null };
+    methodResults["select"] = { data, error: error ?? null };
   };
 
-  tbl.__seedMethod = (method: string, data: T | null, error?: MockError) => {
+  tbl.__seedMethod = (
+    method: "select" | "update" | "insert" | "delete",
+    data: T | null,
+    error?: MockError
+  ) => {
     methodResults[method] = { data, error: error ?? null };
   };
 
@@ -357,7 +390,12 @@ type SeedAuthScenarios = {
 
 export type SupabaseMockType = {
   from: <T = unknown>(table: string) => TableMock<T>;
-  rpc: (...args: unknown[]) => unknown;
+  rpc: Mock<
+    (
+      fnName: string,
+      args?: Record<string, unknown>
+    ) => Promise<{ data: unknown; error: { message?: string } | null }>
+  >;
   auth: AuthMock;
   __tables: Record<string, TableMock<unknown>>;
   seed: <T = unknown>(
@@ -378,7 +416,12 @@ export function createSupabaseMock(): SupabaseMockType {
   const supabase: SupabaseMockType = {
     __tables: {},
     auth: authMock,
-    rpc: vi.fn(),
+    rpc: vi.fn<
+      (
+        fnName: string,
+        args?: Record<string, unknown>
+      ) => Promise<{ data: unknown; error: { message?: string } | null }>
+    >(),
 
     from: <T = unknown>(table: string): TableMock<T> => {
       if (!supabase.__tables[table]) {
@@ -548,7 +591,6 @@ export function createSupabaseMock(): SupabaseMockType {
           result.error ?? null
         );
       } else {
-         
         console.warn(`⚠️ Table ${table} missing __seedMethod`);
       }
     },

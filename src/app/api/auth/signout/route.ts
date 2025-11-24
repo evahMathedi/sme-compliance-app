@@ -24,9 +24,13 @@ function buildClearedResponse(message = "Logged out") {
     sameSite: "lax" as const,
     path: "/", // ✅ IMPORTANT: must match original path
     expires: new Date(0),
+  // Clear access + refresh + uid cookies
   };
 
   res.cookies.set("refresh_token", "", expiredCookie);
+
+  // Clear access + refresh + uid cookies
+  res.cookies.set("sb-access-token", "", expiredCookie);
   res.cookies.set("rt_uid", "", expiredCookie);
 
   return res;

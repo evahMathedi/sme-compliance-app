@@ -12,12 +12,21 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
-    setupFiles: ["./vitest.setup.ts", "./src/lib/loadEnv.ts"],
+    setupFiles: [
+      "./vitest.setup.ts",
+      "./src/lib/loadEnv.ts",
+      "./src/test-utils/msw/setup.ts",
+    ],
+    isolate: false,
+    css: false,
+    clearMocks: true,
+    restoreMocks: true,
+    mockReset: true,
     coverage: {
       provider: "v8",
       reporter: ["text", "lcov", "html"],
       all: true,
-      include: ["src/app/api/**"],
+      include: ["src/app/api/**", "src/app/components/projects/**/*.{ts,tsx}"],
       exclude: ["**/__tests__/**", "node_modules", "src/app/api/admin/**"],
       thresholds: {
         lines: 90,

@@ -41,30 +41,65 @@ export class AuthError extends Error {
   }
 }
 
+type ErrorPayload = {
+  error?: unknown;
+  message?: unknown;
+};
+
+function extractErrorMessage(payload: unknown): string | undefined {
+  if (!payload || typeof payload !== "object") return undefined;
+  const { error, message } = payload as ErrorPayload;
+  if (typeof error === "string") return error;
+  if (typeof message === "string") return message;
+  return undefined;
+}
+
 // ------- Core API client wrapper -------
 
 async function apiClient<T>(
   url: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const res = await fetch(url, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(options.headers || {}),
-    },
-    credentials: "include", // IMPORTANT for HttpOnly refresh token
-  });
+  try {
+    const res = await fetch(url, {
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...(options.headers || {}),
+      },
+      credentials: "include",
+    });
 
-  const isJson = res.headers.get("content-type")?.includes("application/json");
-  const data = isJson ? await res.json() : null;
+    const contentType = res.headers.get("content-type") || "";
+    const raw = await res.text();
+    const data = contentType.includes("application/json")
+      ? (raw ? (JSON.parse(raw) as unknown) : null)
+      : null;
 
-  if (!res.ok) {
-    const message = data?.message || res.statusText || "Request failed";
-    throw new AuthError(message, res.status);
+    if (!res.ok) {
+      const message =
+        extractErrorMessage(data) ||
+        raw ||
+        res.statusText ||
+        "Request failed";
+      console.error("AuthClient HTTP error:", {
+        url,
+        status: res.status,
+        message,
+      });
+      throw new AuthError(String(message), res.status);
+    }
+
+    return (data as T) ?? ({} as T);
+  } catch (err) {
+    if (!(err instanceof AuthError)) {
+      console.error("Fetch failed before response:", {
+        url,
+        err,
+      });
+    }
+    throw err;
   }
-
-  return data as T;
 }
 
 // ------- Public authClient functions -------

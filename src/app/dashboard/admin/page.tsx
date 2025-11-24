@@ -1,234 +1,93 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, useEffect } from "react";
+import { useAuth } from "@/providers/AuthProvider";
+import { useSearchParams, useRouter } from "next/navigation";
+import { Shield, KeyRound, Settings } from "lucide-react";
+import AdminPanels from "./AdminPanels";
 
-// ==============================
-// Global Security Panel
-// ==============================
+export default function AdminPage() {
+  const { user } = useAuth();
+  const router = useRouter();
+  const searchParams = useSearchParams();
 
-interface GlobalState {
-  globalVersion: number;
-  reason: string;
-  updatedAt: string | null;
-  updatedBy: string;
-}
+  const [activeTab, setActiveTab] = useState("security");
 
-export function GlobalSecurityPanel() {
-  const [state, setState] = useState<GlobalState | null>(null);
-  const [loading, setLoading] = useState(true);
-
+  // 🧭 Initialize tab from URL query
   useEffect(() => {
-    async function fetchState() {
-      const res = await fetch("/api/admin/global-state");
-      const data = (await res.json()) as GlobalState;
-      setState(data);
-      setLoading(false);
+    const tabParam = searchParams.get("tab");
+    if (
+      tabParam &&
+      ["security", "permissions", "settings"].includes(tabParam)
+    ) {
+      setActiveTab(tabParam);
+    } else {
+      setActiveTab("security");
     }
-    fetchState();
-    const interval = setInterval(fetchState, 30000); // auto-refresh every 30s
-    return () => clearInterval(interval);
-  }, []);
+  }, [searchParams]);
 
-  if (loading) return <div>Loading security status...</div>;
-
-  return (
-    <div className="p-4 rounded-xl border bg-white shadow-sm">
-      <h2 className="text-lg font-semibold mb-2">Global Session State</h2>
-      <p className="text-sm text-gray-700">
-        <strong>Version:</strong> {state?.globalVersion}
-      </p>
-      <p className="text-sm text-gray-700">
-        <strong>Last Updated:</strong>{" "}
-        {state?.updatedAt
-          ? new Date(state.updatedAt).toLocaleString()
-          : "Never"}
-      </p>
-      <p className="text-sm text-gray-700">
-        <strong>Updated By:</strong> {state?.updatedBy}
-      </p>
-      <p className="text-sm text-gray-700">
-        <strong>Reason:</strong> {state?.reason}
-      </p>
-    </div>
-  );
-}
-
-// ==============================
-// Security Overview Panel
-// ==============================
-interface SecurityOverview {
-  globalVersion: number;
-  reason: string;
-  updatedAt: string | null;
-  updatedBy: string;
-  activeSessions: number;
-  recentLogins: number;
-  rateLimited: number;
-  roleChanges: number;
-  recentEvents: AuditEvent[];
-}
-
-interface AuditEvent {
-  action: string;
-  details: Record<string, unknown> | null;
-  created_at: string;
-}
-
-export function SecurityOverviewPanel() {
-  const [data, setData] = useState<SecurityOverview | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  async function load() {
-    try {
-      const res = await fetch("/api/admin/security-overview");
-      const json = (await res.json()) as SecurityOverview;
-      setData(json);
-    } catch (err) {
-      console.error("Failed to load security overview:", err);
-    } finally {
-      setLoading(false);
-    }
+  // 🚫 Role check
+  if (user?.role !== "admin") {
+    return (
+      <div className="text-center text-red-500 mt-10">
+        You do not have permission to view this page.
+      </div>
+    );
   }
 
-  useEffect(() => {
-    load();
-    const interval = setInterval(load, 30000); // auto-refresh every 30s
-    return () => clearInterval(interval);
-  }, []);
+  const tabs = [
+    { id: "security", name: "Security", icon: Shield },
+    { id: "permissions", name: "Permissions", icon: KeyRound },
+    { id: "settings", name: "Settings", icon: Settings },
+  ];
 
-  if (loading) return <div>Loading security overview...</div>;
-  if (!data) return <div>Error loading data.</div>;
+  const handleTabClick = (tabId: string) => {
+    setActiveTab(tabId);
+    const params = new URLSearchParams(window.location.search);
+    params.set("tab", tabId);
+    router.replace(`?${params.toString()}`, { scroll: false });
+  };
 
   return (
-    <div className="p-4 bg-white rounded-xl border shadow-sm mb-6">
-      <h2 className="text-lg font-semibold mb-3">Security Overview</h2>
+    <div className="max-w-6xl mx-auto p-6 space-y-6">
+      <h1 className="text-2xl font-semibold text-slate-800">Admin Console</h1>
 
-      {/* ---- Stats Section ---- */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card title="Global Token Version" value={data.globalVersion} />
-        <Card title="Active Sessions" value={data.activeSessions} />
-        <Card title="Recent Logins (24h)" value={data.recentLogins} />
-        <Card title="Rate Limited (24h)" value={data.rateLimited} />
-        <Card title="Role Changes (24h)" value={data.roleChanges} />
+      {/* Tab headers */}
+      <div className="flex gap-4 border-b border-slate-200 pb-2">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => handleTabClick(tab.id)}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-t-md transition-colors ${
+              activeTab === tab.id
+                ? "bg-slate-100 text-slate-900 font-semibold"
+                : "text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            <tab.icon className="h-4 w-4" />
+            {tab.name}
+          </button>
+        ))}
       </div>
 
-      {/* ---- Global State Info ---- */}
-      <div className="mt-4 text-sm text-gray-600">
-        <p>
-          <strong>Last Updated:</strong>{" "}
-          {data.updatedAt ? new Date(data.updatedAt).toLocaleString() : "Never"}
-        </p>
-        <p>
-          <strong>Updated By:</strong> {data.updatedBy}
-        </p>
-        <p>
-          <strong>Reason:</strong> {data.reason}
-        </p>
-      </div>
-
-      {/* ---- Audit Feed ---- */}
-      <div className="mt-6 border-t pt-3">
-        <h3 className="text-sm font-semibold mb-2 text-gray-700">
-          Recent Security Events
-        </h3>
-        {data.recentEvents?.length ? (
-          <ul className="space-y-1 text-xs text-gray-600">
-            {data.recentEvents.map((e) => (
-              <li
-                key={e.created_at}
-                className="flex justify-between items-start border-b border-gray-100 pb-1"
-              >
-                <span>
-                  <strong>{e.action}</strong>{" "}
-                  {e.details ? (
-                    <code className="text-gray-500">
-                      {JSON.stringify(e.details)}
-                    </code>
-                  ) : null}
-                </span>
-                <span className="text-gray-400 ml-2">
-                  {new Date(e.created_at).toLocaleTimeString()}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-xs text-gray-500">No recent security events.</p>
+      {/* Tab content */}
+      <div className="pt-4">
+        {activeTab === "security" && <AdminPanels />}
+        {activeTab === "permissions" && (
+          <div className="p-4 border rounded-md bg-white shadow-sm">
+            <p className="text-slate-700">
+              Permissions management UI goes here.
+            </p>
+          </div>
+        )}
+        {activeTab === "settings" && (
+          <div className="p-4 border rounded-md bg-white shadow-sm">
+            <p className="text-slate-700">
+              Admin settings and global config panel.
+            </p>
+          </div>
         )}
       </div>
     </div>
   );
 }
-
-function Card({ title, value }: { title: string; value: ReactNode }) {
-  return (
-    <div className="p-4 bg-gray-50 rounded-lg border text-center">
-      <p className="text-sm text-gray-500">{title}</p>
-      <p className="text-2xl font-semibold">{value}</p>
-    </div>
-  );
-}
-
-// ==============================
-// Revoke All Sessions Button
-// ==============================
-
-export function RevokeAllSessionsButton() {
-  const [isLoading, setLoading] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-
-  async function handleRevoke() {
-    if (!confirm("This will log out ALL users immediately. Continue?")) return;
-    setLoading(true);
-    setMessage(null);
-
-    try {
-      const reason = prompt(
-        "Enter a reason for the revocation:",
-        "Security event"
-      );
-      const res = await fetch("/api/admin/revoke-all", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason }),
-      });
-
-      const data = (await res.json()) as { newVersion: number; error?: string };
-      if (!res.ok) throw new Error(data.error || "Failed to revoke sessions");
-
-      setMessage(`✅ All sessions invalidated (version ${data.newVersion})`);
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Unknown error revoking sessions";
-      setMessage(`❌ ${message}`);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <div className="mt-6">
-      <button
-        onClick={handleRevoke}
-        disabled={isLoading}
-        className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
-      >
-        {isLoading ? "Revoking..." : "Revoke All Sessions"}
-      </button>
-      {message && <p className="mt-2 text-sm text-gray-700">{message}</p>}
-    </div>
-  );
-}
-
-export default function AdminDashboardPage() {
-  return (
-    <div className="max-w-5xl mx-auto space-y-6">
-      <SecurityOverviewPanel />
-      <GlobalSecurityPanel />
-      <RevokeAllSessionsButton />
-    </div>
-  );
-}
-
-
-
-

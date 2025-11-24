@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useAuth } from "@/providers/AuthProvider";
-import LoadingSpinner from "./components/LoadingSpinner";
+import { motion } from "framer-motion";
 
 export default function HomePage() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -21,8 +21,12 @@ export default function HomePage() {
   }, [isAuthenticated, isLoading, router]);
 
   return (
-    <div className="flex h-screen items-center justify-center bg-slate-50">
-      <LoadingSpinner label="Redirecting..." />
-    </div>
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.2, ease: "easeOut" }}
+      className="flex h-screen items-center justify-center bg-slate-800 text-slate-200"
+    />
   );
 }

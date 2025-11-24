@@ -1,5 +1,6 @@
 import { Role } from "@/utils/auth/rbac";
 import { JwtPayload as DefaultJwtPayload } from "jsonwebtoken";
+import type { LoginResponse } from "./authClient";
 
 export interface AuthUser {
   id: string;
@@ -32,11 +33,12 @@ export interface AuthContextValue {
   user: AuthUser | null;
   accessToken: string | null;
   isLoading: boolean;
+  isLoggingOut: boolean;
   isAuthenticated: boolean;
   isAdmin: boolean;
   isManager: boolean;
   isUser: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<LoginResponse>;
   signup: (
     email: string,
     password: string,
@@ -44,6 +46,11 @@ export interface AuthContextValue {
   ) => Promise<void>;
   logout: () => Promise<void>;
   bootstrap: () => Promise<void>;
+  getAccessToken: () => string | null;
+  clearSession: () => void;
+
+  /** ✅ Add this */
+  setUser: (user: AuthUser) => void;
 }
 
 export interface AppJwtPayload extends DefaultJwtPayload {

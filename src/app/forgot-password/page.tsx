@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, FormEvent } from "react";
-import { createClient } from "@/utils/supabase/client"; // or however you import your client SDK
+import { createSupabaseBrowserClient } from "@/utils/supabase/client"; // or however you import your client SDK
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -23,7 +23,7 @@ export default function ForgotPasswordPage() {
 
       const redirectTo = `${origin}/auth/supabase/exchange?redirectedFrom=/dashboard`;
 
-      const supabase = createClient();
+      const supabase = createSupabaseBrowserClient();
 
       const { error: supabaseError } =
         await supabase.auth.resetPasswordForEmail(email, { redirectTo });
