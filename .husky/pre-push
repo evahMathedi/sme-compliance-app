@@ -5,7 +5,7 @@ echo "🔍 Checking Supabase schema consistency..."
 TMPFILE=$(mktemp)
 npx supabase gen types typescript --project-id yusybnrzvuknwldaoimx --schema public > "$TMPFILE"
 
-if ! diff -q "$TMPFILE" src/types/supabase.ts > /dev/null; then
+if ! diff -q "$TMPFILE" src/types/database.types.ts > /dev/null; then
   echo "❌ Supabase schema has changed!"
   echo "Please run: npm run types:supabase"
   exit 1
