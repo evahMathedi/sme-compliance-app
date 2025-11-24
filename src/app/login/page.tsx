@@ -4,7 +4,7 @@ import LoginForm from "../components/auth/LoginForm";
 import { useAuth } from "@/providers/AuthProvider";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
-import LoadingSpinner from "../components/LoadingSpinner";
+import { motion } from "framer-motion";
 
 export default function LoginPage() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -21,9 +21,13 @@ export default function LoginPage() {
 
   if (isLoading) {
     return (
-      <div className="flex h-screen items-center justify-center">
-        <LoadingSpinner label="Checking session..." />
-      </div>
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.2, ease: "easeOut" }}
+        className="flex h-screen items-center justify-center bg-slate-800 text-slate-200"
+      />
     );
   }
 

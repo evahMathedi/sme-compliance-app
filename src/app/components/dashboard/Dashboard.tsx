@@ -2,9 +2,11 @@
 "use client";
 
 import { useAuth } from "@/providers/AuthProvider";
+import { useRouter } from "next/navigation";
 
 export default function Dashboard() {
   const { user, logout } = useAuth();
+  const router = useRouter();
 
   return (
     <div className="max-w-3xl mx-auto py-16">
@@ -33,7 +35,13 @@ export default function Dashboard() {
         )}
 
         <button
-          onClick={logout}
+          onClick={async () => {
+            try {
+              await logout();
+            } finally {
+              router.replace("/login");
+            }
+          }}
           className="mt-4 inline-flex items-center px-4 py-2 bg-slate-800 text-white text-sm font-medium rounded-md hover:bg-slate-700 transition"
         >
           Log Out

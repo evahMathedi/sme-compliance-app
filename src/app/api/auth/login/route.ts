@@ -1,5 +1,3 @@
-export const runtime = "nodejs";
-
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/utils/supabase/supabaseAdmin";
 import { ensureUserFromSupabaseAuth } from "@/services/userService";
@@ -11,6 +9,7 @@ import {
 import { validateCredentials } from "@/lib/validation/auth";
 import type { AuthUser } from "@/lib/auth/auth.types";
 import { loginLimiter } from "@/utils/rateLimit";
+import { setAccessTokenCookie } from "@/utils/auth/cookies";
 
 export async function POST(request: Request) {
   try {
@@ -94,7 +93,7 @@ export async function POST(request: Request) {
     });
 
     // ✅ 4) Issue your own access token (JWT) - now takes full AuthUser
-    const accessToken = signAccessToken(appUser);
+    const accessToken = await signAccessToken(appUser);
     const expiresIn = accessTokenExpiresInSeconds();
 
     // ✅ 5) Issue your own refresh token (DB-based)
@@ -112,6 +111,8 @@ export async function POST(request: Request) {
       },
       { status: 200 }
     );
+
+    setAccessTokenCookie(response, accessToken);
 
     // ✅ 7) Set refresh cookies
     const isProd = process.env.NODE_ENV === "production";
@@ -131,6 +132,8 @@ export async function POST(request: Request) {
       path: "/", // ✅ same reason
       maxAge: 60 * 60 * 24 * 30,
     });
+
+    console.log("🧩 Sending cookies", response.cookies.getAll());
 
     return response;
   } catch (err) {

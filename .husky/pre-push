@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -e
+
+echo "🔍 Checking Supabase schema consistency..."
+TMPFILE=$(mktemp)
+npx supabase gen types typescript --project-id yusybnrzvuknwldaoimx --schema public > "$TMPFILE"
+
+if ! diff -q "$TMPFILE" src/types/database.types.ts > /dev/null; then
+  echo "❌ Supabase schema has changed!"
+  echo "Please run: npm run types:supabase"
+  exit 1
+fi
+
+echo "✅ Supabase schema matches local types."

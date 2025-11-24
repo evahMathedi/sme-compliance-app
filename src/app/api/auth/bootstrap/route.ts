@@ -1,5 +1,3 @@
-export const runtime = "nodejs";
-
 import { NextRequest, NextResponse } from "next/server";
 import {
   rotateRefreshToken,
@@ -12,6 +10,7 @@ import type { AuthUser, DBUser } from "@/lib/auth/auth.types";
 import { Role } from "@/utils/auth/rbac";
 import { bootstrapLimiter } from "@/utils/rateLimit";
 import { logAudit } from "@/services/auditService";
+import { setAccessTokenCookie } from "@/utils/auth/cookies";
 
 const validRoles: Role[] = ["user", "manager", "admin"];
 
@@ -51,6 +50,8 @@ function parseCookies(req: Request | NextRequest): Record<string, string> {
   return cookies;
 }
 
+// Replace your existing bootstrap GET handler with this
+
 export async function GET(request: NextRequest) {
   try {
     const ip =
@@ -81,17 +82,74 @@ export async function GET(request: NextRequest) {
     const userId = cookies["rt_uid"];
 
     if (!presentedRefresh || !userId) {
+      console.log("❌ [bootstrap] Missing cookies:", {
+        presentedRefresh: !!presentedRefresh,
+        userId: !!userId,
+      });
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
 
+    console.log("✅ [bootstrap] Cookies found, attempting token rotation");
+
     // ✅ 2) Rotate refresh token
-    const newRefresh = await rotateRefreshToken(userId, presentedRefresh, {
-      userAgent: request.headers.get("user-agent") ?? undefined,
-      ip:
-        request.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
-        request.headers.get("x-real-ip") ||
-        undefined,
-    });
+    let newRefresh: string;
+    try {
+      newRefresh = await rotateRefreshToken(userId, presentedRefresh, {
+        userAgent: request.headers.get("user-agent") ?? undefined,
+        ip:
+          request.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
+          request.headers.get("x-real-ip") ||
+          undefined,
+      });
+      console.log("✅ [bootstrap] Token rotation successful");
+    } catch (err) {
+      // Handle TokenReplayError specifically
+      if (err instanceof TokenReplayError) {
+        console.error(
+          "🚨 [bootstrap] TOKEN REPLAY DETECTED - clearing cookies"
+        );
+        const res = NextResponse.json(
+          { error: "Session invalidated. Please log in again." },
+          { status: 401 }
+        );
+        res.cookies.set("refresh_token", "", {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+          path: "/",
+          expires: new Date(0),
+        });
+        res.cookies.set("rt_uid", "", {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+          path: "/",
+          expires: new Date(0),
+        });
+        res.cookies.set("sb-access-token", "", {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+          path: "/",
+          expires: new Date(0),
+        });
+        return res;
+      }
+
+      // For other errors, log but don't clear cookies yet
+      console.error("❌ [bootstrap] Token rotation failed:", err);
+      console.error("Error type:", err?.constructor?.name);
+      console.error(
+        "Error message:",
+        err instanceof Error ? err.message : String(err)
+      );
+
+      // Return error but DON'T clear cookies for non-replay errors
+      return NextResponse.json(
+        { error: "Token refresh failed. Please try again." },
+        { status: 500 }
+      );
+    }
 
     // ✅ 3) Fetch user from DB
     const { rows } = await db.query<DBUser>(
@@ -109,10 +167,13 @@ export async function GET(request: NextRequest) {
     );
 
     const dbUser = rows[0];
-    if (!dbUser) throw new Error("User not found during bootstrap");
+    if (!dbUser) {
+      console.error("❌ [bootstrap] User not found:", userId);
+      throw new Error("User not found during bootstrap");
+    }
 
     // 3b) Fetch user role via RPC
-    await db.query(`SET request.jwt.claim.sub = '${userId}';`); // to respect RLS context
+    await db.query(`SET request.jwt.claim.sub = '${userId}';`);
     const { rows: roleRows } = await db.query<{
       role_name: string;
       role_version: number;
@@ -123,18 +184,18 @@ export async function GET(request: NextRequest) {
       JOIN public.roles r ON ur.role_id = r.id
       WHERE ur.user_id = $1
       LIMIT 1;
-  `,
+      `,
       [userId]
     );
 
     const roleFromDb = roleRows[0]?.role_name ?? "user";
-
     dbUser.role = roleFromDb;
+
     // ✅ 4) Normalize to AuthUser shape
     const user: AuthUser = mapDbUserToAuthUser(dbUser);
 
     // ✅ 5) Issue new access token
-    const accessToken = signAccessToken(user);
+    const accessToken = await signAccessToken(user);
 
     // ✅ 6) Build response
     const res = NextResponse.json(
@@ -146,7 +207,9 @@ export async function GET(request: NextRequest) {
       { status: 200 }
     );
 
-    // ✅ 7) Set rotated refresh cookies (IMPORTANT!)
+    setAccessTokenCookie(res, accessToken);
+
+    // ✅ 7) Set rotated refresh cookies
     const isProd = process.env.NODE_ENV === "production";
     res.cookies.set("refresh_token", newRefresh, {
       httpOnly: true,
@@ -175,51 +238,18 @@ export async function GET(request: NextRequest) {
       request
     );
 
+    console.log("✅ [bootstrap] Complete success");
     return res;
   } catch (err) {
-    if (err instanceof TokenReplayError) {
-      const res = NextResponse.json(
-        { error: "Session invalidated. Please log in again." },
-        { status: 401 }
-      );
-      res.cookies.set("refresh_token", "", {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        path: "/",
-        expires: new Date(0),
-      });
-      res.cookies.set("rt_uid", "", {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        path: "/",
-        expires: new Date(0),
-      });
-      return res;
-    }
+    console.error("🔥 [bootstrap] Unexpected error:", err);
+    console.error(
+      "Error stack:",
+      err instanceof Error ? err.stack : "No stack"
+    );
 
-    console.error("Unexpected error in /auth/bootstrap:", err);
-    const res = NextResponse.json(
+    return NextResponse.json(
       { error: "An unexpected error occurred" },
       { status: 500 }
     );
-
-    res.cookies.set("refresh_token", "", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      expires: new Date(0),
-    });
-    res.cookies.set("rt_uid", "", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      expires: new Date(0),
-    });
-
-    return res;
   }
 }

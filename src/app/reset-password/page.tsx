@@ -1,7 +1,7 @@
 "use client";
 
 import ResetPasswordForm from "../components/auth/ResetPasswordForm";
-import LoadingSpinner from "../components/LoadingSpinner";
+import LoadingSpinner from "../components/ui/LoadingSpinner";
 import { useAuth } from "@/providers/AuthProvider";
 
 export default function ResetPasswordPage() {

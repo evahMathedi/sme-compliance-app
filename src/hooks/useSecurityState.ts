@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useAuthFetch } from "@/lib/api/useAuthFetch";
 
 interface SecurityGlobalState {
   global_version: number;
@@ -27,13 +28,14 @@ export function useSecurityState() {
   const [data, setData] = useState<SecurityState | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const authFetch = useAuthFetch();
 
   useEffect(() => {
     let isActive = true;
 
     async function fetchState() {
       try {
-        const res = await fetch("/api/admin/security-state");
+        const res = await authFetch("/api/admin/security-state");
         const json = (await res.json()) as SecurityState & {
           error?: string;
         };
@@ -67,7 +69,7 @@ export function useSecurityState() {
       isActive = false;
       clearInterval(interval);
     };
-  }, []);
+  }, [authFetch]);
 
   return { data, loading, error };
 }
