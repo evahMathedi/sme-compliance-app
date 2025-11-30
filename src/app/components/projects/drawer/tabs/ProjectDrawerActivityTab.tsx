@@ -3,6 +3,7 @@
 import { useProjectActivity } from "@/hooks/useProjectActivity";
 import LoadingSpinner from "@/app/components/ui/LoadingSpinner";
 import type { Project } from "@/types/project";
+import ErrorBanner from "@/app/components/ui/ErrorBanner";
 
 interface Props {
   project: Project;
@@ -27,8 +28,13 @@ export default function ProjectDrawerActivityTab({ project }: Props) {
   // ---------------------------
   if (error) {
     return (
-      <div className="p-4 text-red-400 text-sm">
-        Failed to load activity log: {error}
+      <div className="p-4">
+        <ErrorBanner
+          tone="error"
+          title="Activity Load Failed"
+          message="We could not load the project activity log."
+          onRetry={() => window.location.reload()}
+        />
       </div>
     );
   }

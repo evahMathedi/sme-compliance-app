@@ -11,10 +11,20 @@ import {
 import { useAuth } from "./AuthProvider";
 import { useAuthFetch } from "@/lib/api/useAuthFetch";
 import type { Project } from "@/types/project";
+import type { RegulationKey, ProjectStatus } from "@/types/project";
+import {
+  apiGetProjects,
+  apiCreateProject,
+  apiUnarchiveProject,
+  apiArchiveProject,
+} from "@/lib/api/projects";
+import { mapApiError } from "@/lib/api/apiErrorMapper";
+import { withRetry } from "@/lib/api/withRetry";
 
 interface ProjectContextType {
   projects: Project[];
   loading: boolean;
+  error: string | null;
 
   // Dashboard metrics
   activeCount: number;
@@ -29,8 +39,8 @@ interface ProjectContextType {
 
   createProject: (
     name: string,
-    regulation: string,
-    status: string,
+    regulation: RegulationKey,
+    status: ProjectStatus,
     description?: string | null
   ) => Promise<Project>;
 }
@@ -43,6 +53,7 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
 
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   /* -------------------------------------------------------
    * LOAD PROJECTS
@@ -50,14 +61,23 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
   const getProjects = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await authFetch("/api/projects");
-      const body = await res.json();
+      const res = await withRetry(() => apiGetProjects(authFetch), 2);
 
-      if (res.ok && Array.isArray(body.projects)) {
-        setProjects(body.projects);
+      if (!res?.ok) {
+        throw new Error(res.error || "Failed to fetch projects");
       }
+
+      if (!Array.isArray(res.data)) {
+        console.error("Invalid projects payload:", res.data);
+        throw new Error("Invalid project response from server");
+      }
+
+      setProjects(res.data);
+      setError(null);
     } catch (err) {
-      console.error("Failed to load projects:", err);
+      const mapped = mapApiError(err);
+      setError(mapped.message);
+      console.error("getProjects failed:", mapped);
     } finally {
       setLoading(false);
     }
@@ -71,16 +91,21 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
    * DERIVED COUNTS
    * ----------------------------------------------------- */
   const activeCount = useMemo(
-    () => projects.filter((p) => !p.archived).length,
+    () =>
+      Array.isArray(projects) ? projects.filter((p) => !p.archived).length : 0,
     [projects]
   );
 
   const archivedCount = useMemo(
-    () => projects.filter((p) => p.archived).length,
+    () =>
+      Array.isArray(projects) ? projects.filter((p) => p.archived).length : 0,
     [projects]
   );
 
-  const totalCount = useMemo(() => projects.length, [projects]);
+  const totalCount = useMemo(
+    () => (Array.isArray(projects) ? projects.length : 0),
+    [projects]
+  );
 
   /* -------------------------------------------------------
    * LOCAL UPDATE (used after API PATCH)
@@ -94,7 +119,7 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
    * ----------------------------------------------------- */
   const archiveProject = useCallback(
     async (id: string) => {
-      const previous = [...projects];
+      const previous = Array.isArray(projects) ? [...projects] : [];
 
       // optimistic UI
       setProjects((prev) =>
@@ -102,19 +127,22 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
       );
 
       try {
-        const res = await authFetch(`/api/projects/${id}`, {
-          method: "DELETE",
-        });
-        const body = await res.json();
+        const res = await withRetry(() => apiArchiveProject(authFetch, id), 2);
 
-        if (!res.ok) throw new Error(body.error);
+        if (!res.ok) {
+          throw new Error(res.error);
+        }
+
+        // ✅ sync with server truth
+        updateLocalProject(res.data);
       } catch (err) {
-        console.error("Archive failed:", err);
-        setProjects(previous); // revert
-        throw err;
+        const mapped = mapApiError(err);
+        console.error("Archive failed:", mapped);
+        setProjects(previous); // ✅ revert on failure
+        throw mapped;
       }
     },
-    [authFetch, projects]
+    [authFetch, projects, updateLocalProject]
   );
 
   /* -------------------------------------------------------
@@ -122,7 +150,7 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
    * ----------------------------------------------------- */
   const unarchiveProject = useCallback(
     async (id: string) => {
-      const previous = [...projects];
+      const previous = Array.isArray(projects) ? [...projects] : [];
 
       // optimistic UI
       setProjects((prev) =>
@@ -130,19 +158,25 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
       );
 
       try {
-        const res = await authFetch(`/api/projects/${id}/unarchive`, {
-          method: "PATCH",
-        });
+        const res = await withRetry(
+          () => apiUnarchiveProject(authFetch, id),
+          2
+        );
 
-        const body = await res.json();
-        if (!res.ok) throw new Error(body.error);
+        if (!res.ok) {
+          throw new Error(res.error);
+        }
+
+        // keep local state in sync with server truth
+        updateLocalProject(res.data);
       } catch (err) {
-        console.error("Unarchive failed:", err);
+        const mapped = mapApiError(err);
+        console.error("Unarchive failed:", mapped);
         setProjects(previous); // revert
-        throw err;
+        throw mapped;
       }
     },
-    [authFetch, projects]
+    [authFetch, projects, updateLocalProject]
   );
 
   const restoreProject = useCallback(
@@ -162,31 +196,33 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
   const createProject = useCallback(
     async (
       name: string,
-      regulation: string,
-      status: string,
+      regulation: RegulationKey,
+      status: ProjectStatus,
       description: string | null = null
     ): Promise<Project> => {
-      const res = await authFetch("/api/projects", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name,
-          regulation_key: regulation,
-          status,
-          description,
-        }),
-      });
+      const payload = {
+        name,
+        regulation_key: regulation,
+        status,
+        description,
+      };
+      try {
+        const res = await apiCreateProject(authFetch, payload);
 
-      const data = await res.json();
+        if (!res.ok) {
+          throw new Error(res.error);
+        }
 
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to create project");
+        // Add new project to top of the list
+        setProjects((prev) => [res.data, ...prev]);
+        return res.data;
+      } catch (err) {
+        const mapped = mapApiError(err);
+        console.error("Create failed:", mapped);
+
+        // CRITICAL: rethrow so Promise<Propject> is never violated
+        throw mapped;
       }
-
-      // Add new project to top of the list
-      setProjects((prev) => [data.project, ...prev]);
-
-      return data.project;
     },
     [authFetch]
   );
@@ -199,6 +235,7 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
       value={{
         projects,
         loading,
+        error,
         activeCount,
         archivedCount,
         totalCount,

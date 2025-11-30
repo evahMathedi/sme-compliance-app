@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import jwt, { SignOptions } from "jsonwebtoken";
 import bcrypt from "bcrypt";
-import db from "../db";
+import db from "../types/db";
 import type { AuthUser as AppUser } from "@/lib/auth/auth.types";
 import type {
   AppJwtPayload,

@@ -1,5 +1,5 @@
 import { redis } from "@/utils/redis";
-import db from "@/db";
+import db from "@/types/db";
 
 export async function logAudit(
   userId: string,

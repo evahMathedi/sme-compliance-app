@@ -5,7 +5,7 @@ import {
   accessTokenExpiresInSeconds,
   TokenReplayError,
 } from "@/services/tokenService";
-import db from "@/db";
+import db from "@/types/db";
 import type { AuthUser, DBUser } from "@/lib/auth/auth.types";
 import { Role } from "@/utils/auth/rbac";
 import { bootstrapLimiter } from "@/utils/rateLimit";

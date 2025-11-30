@@ -37,3 +37,17 @@ export interface ProjectFiltersProps {
     regulation: string;
   };
 }
+
+export interface CreateProjectPayload {
+  name: string;
+  status?: ProjectStatus;
+  regulation_key: RegulationKey;
+  description?: string | null;
+}
+
+export interface UpdateProjectPayload {
+  name?: string;
+  status?: ProjectStatus;
+  regulation_key: RegulationKey;
+  description?: string | null;
+}
