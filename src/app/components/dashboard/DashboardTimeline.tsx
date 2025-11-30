@@ -3,6 +3,7 @@
 
 import { useDashboardTimeline } from "@/hooks/useDashboardTimeline";
 import LoadingSpinner from "../ui/LoadingSpinner";
+import ErrorBanner from "../ui/ErrorBanner";
 
 export default function DashboardTimeline() {
   const { events, loading, error } = useDashboardTimeline();
@@ -17,8 +18,13 @@ export default function DashboardTimeline() {
 
   if (error) {
     return (
-      <div className="bg-slate-900 border border-slate-800 rounded-xl shadow-slate-950/40 shadow-sm p-6">
-        <p className="text-sm text-red-400">Failed to load timeline: {error}</p>
+      <div className="p-6">
+        <ErrorBanner
+          tone="error"
+          title="Timeline Error"
+          message="Failed to load compliance timeline."
+          onRetry={() => window.location.reload()}
+        />
       </div>
     );
   }

@@ -3,7 +3,7 @@
 // 1) Import the canonical shape we want to return
 import type { AuthUser } from "@/lib/auth/auth.types";
 import type { DBUser } from "@/lib/auth/auth.types";
-import db from "@/db";
+import db from "@/types/db";
 import { Role } from "@/utils/auth/rbac";
 // assume you have a DB query helper
 const validRoles: Role[] = ["user", "manager", "admin"];
@@ -75,10 +75,10 @@ function mapDbUserToAuthUser(row: DBUser): AuthUser {
     created_at:
       row.created_at instanceof Date
         ? row.created_at.toISOString()
-        : row.created_at ?? undefined,
+        : (row.created_at ?? undefined),
     updated_at:
       row.updated_at instanceof Date
         ? row.updated_at.toISOString()
-        : row.updated_at ?? undefined,
+        : (row.updated_at ?? undefined),
   };
 }

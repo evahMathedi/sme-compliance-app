@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { useProjectContext } from "@/providers/ProjectProvider";
-import type { Project } from "@/types/project";
+import type { Project, ProjectStatus } from "@/types/project";
 import { RegulationKey } from "@/types/project";
+import ErrorBanner from "../ui/ErrorBanner";
 
 interface NewProjectFormProps {
   statuses: string[];
@@ -43,10 +44,22 @@ export default function NewProjectForm({
       const project = await createProject(
         form.name,
         form.regulation_key as RegulationKey,
-        form.status || "not_started",
+        form.status as ProjectStatus,
         form.description || null
       );
       if (!project) throw new Error("Failed to create project");
+      if (!project) {
+        return (
+          <div className="p-4">
+            <ErrorBanner
+              tone="error"
+              title="Project Creation"
+              message="Failed to create project."
+              onRetry={() => window.location.reload()}
+            />
+          </div>
+        );
+      }
 
       toast.success("Project created successfully");
       setForm({ name: "", status: "", regulation_key: "", description: "" });

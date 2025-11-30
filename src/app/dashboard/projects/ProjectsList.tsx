@@ -6,6 +6,8 @@ import ProjectCard from "@/app/components/projects/ProjectCard";
 import { useProjectContext } from "@/providers/ProjectProvider";
 import { useModal } from "@/providers/ModalProvider";
 import { notifyError, notifySuccess } from "@/utils/toastHelpers";
+import ErrorBanner from "@/app/components/ui/ErrorBanner";
+import { mapApiError } from "@/lib/api/apiErrorMapper";
 
 type ProjectsListMode = "dashboard" | "projects";
 
@@ -25,9 +27,11 @@ export default function ProjectsList({
     loading: contextLoading,
     archiveProject,
     unarchiveProject,
+    getProjects,
   } = useProjectContext();
 
   const { openProjectDrawer, openModal } = useModal();
+  const [error, setError] = useState<string | null>(null);
 
   const effectiveLoading = loading ?? contextLoading;
   const allProjects = projects ?? contextProjects;
@@ -59,9 +63,9 @@ export default function ProjectsList({
           await archiveProject(id);
           notifySuccess("Project archived");
         } catch (err) {
-          notifyError(
-            err instanceof Error ? err.message : "Failed to archive project"
-          );
+          const mapped = mapApiError(err);
+          setError(mapped.message);
+          notifyError(mapped.message);
         }
       },
     });
@@ -82,30 +86,53 @@ export default function ProjectsList({
           await unarchiveProject(id);
           notifySuccess("Project unarchived");
         } catch (err) {
-          notifyError(
-            err instanceof Error ? err.message : "Failed to unarchive project"
-          );
+          const mapped = mapApiError(err);
+          setError(mapped.message);
+          notifyError(mapped.message);
         }
       },
     });
   }
 
   /* ---------------------------------------------
-   * Loading / empty
-   * ------------------------------------------- */
+   * Loading
+   * --------------------------------------------- */
   if (effectiveLoading) {
     return (
       <p className="text-center text-slate-500 py-10">Loading projects…</p>
     );
   }
 
+  /* ---------------------------------------------
+   * Error State (NEW)
+   * ---------------------------------------------*/
+  if (error) {
+    return (
+      <div className="max-w-2xl mx-auto py-8">
+        <ErrorBanner
+          tone="error"
+          title="Projects Load Failed"
+          message={error}
+          onRetry={() => {
+            setError(null);
+            getProjects();
+          }}
+        />
+      </div>
+    );
+  }
+
+  /* ---------------------------------------------
+   * Empty State (UPDATED)
+   * ------------------------------------------- */
   if (!allProjects.length) {
     return (
-      <div className="border rounded-lg bg-white p-8 text-center text-slate-500">
-        <p className="font-medium mb-1">No projects yet</p>
-        <p className="text-sm">
-          Create your first compliance project to get started.
-        </p>
+      <div className="max-w-2xl mx-auto py-8">
+        <ErrorBanner
+          tone="info"
+          title="No Projects Yet"
+          message="Create your first compliance project to get started."
+        />
       </div>
     );
   }

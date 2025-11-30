@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/providers/AuthProvider";
 import { supabaseBrowser } from "@/utils/supabase/supabaseBrowser";
+import ErrorBanner from "../ui/ErrorBanner";
 
 export default function LoginForm() {
   const { login, setUser, isLoading } = useAuth();
@@ -48,7 +49,13 @@ export default function LoginForm() {
     });
 
     if (error) {
-      console.error("Google login failed:", error);
+      <div className="max-w-2xl mx-auto py-8">
+        <ErrorBanner
+          tone="error"
+          title="Projects Load Failed"
+          message={error.message}
+        />
+      </div>;
     } else if (data?.url) {
       window.location.href = data.url;
     }

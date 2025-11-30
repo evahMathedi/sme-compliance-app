@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import db from "@/db";
+import db from "@/types/db";
 import { requireAuth } from "@/utils/auth/requireAuth";
 import { logAudit } from "@/services/auditService";
 import { redis } from "@/utils/redis";

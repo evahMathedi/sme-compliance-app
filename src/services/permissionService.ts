@@ -1,4 +1,4 @@
-import db from "@/db";
+import db from "@/types/db";
 import { redis } from "@/utils/redis";
 import { Role } from "@/utils/auth/rbac";
 
