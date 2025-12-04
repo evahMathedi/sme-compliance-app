@@ -6,7 +6,8 @@ export interface Project {
   id: string;
   name: string;
   status: ProjectStatus;
-  regulation_key?: RegulationKey | null;
+  regulation_id: string;
+  regulation_key: RegulationKey | null;
   archived: boolean;
   description?: string | null;
   created_by: string;
@@ -41,7 +42,7 @@ export interface ProjectFiltersProps {
 export interface CreateProjectPayload {
   name: string;
   status?: ProjectStatus;
-  regulation_key: RegulationKey;
+  regulation_id: string;
   description?: string | null;
 }
 

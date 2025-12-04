@@ -1,15 +1,20 @@
 "use client";
+
 import { useEffect, useMemo, useState } from "react";
-import type { Project, ProjectStatus, RegulationKey } from "@/types/project";
+import type { Project, ProjectStatus } from "@/types/project";
 
 export function useProjectFormState(initial: Project) {
   console.log("🟡 useProjectFormState called with initial:", initial);
 
-  // Baseline snapshot for resets and dirty-check; changes only when project id changes
+  // Baseline snapshot for resets and dirty-check
   const resetBaseline = useMemo(() => {
     console.log("🟠 resetBaseline recalculating");
-    return { ...initial, regulation_key: initial.regulation_key ?? null };
-  }, [initial /*.id, initial.updated_at]*/]);
+
+    return {
+      ...initial,
+      regulation_id: initial.regulation_id ?? null, // ✅ UUID-safe
+    };
+  }, [initial]);
 
   // Initialize form from baseline
   const [form, setForm] = useState<Project>(resetBaseline);
@@ -26,22 +31,36 @@ export function useProjectFormState(initial: Project) {
     [form, resetBaseline]
   );
 
-  // Set any field on project safely
+  // Generic field setter
   function setField<K extends keyof Project>(key: K, value: Project[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
   }
 
+  // ✅ Status setter (unchanged)
   const setStatus = (v: ProjectStatus) => setField("status", v);
-  const setRegulation = (v: RegulationKey | null) =>
-    setField("regulation_key", v);
 
+  // ✅ Regulation setter (UUID-based)
+  const setRegulation = (v: string | null) =>
+    setField("regulation_id", v as Project["regulation_id"]);
+
+  // ✅ Reset (UUID-safe)
   function reset(next?: Project) {
     setForm(
       next
-        ? { ...next, regulation_key: next.regulation_key ?? null }
+        ? {
+            ...next,
+            regulation_id: next.regulation_id ?? null,
+          }
         : resetBaseline
     );
   }
 
-  return { form, setField, setStatus, setRegulation, isDirty, reset };
+  return {
+    form,
+    setField,
+    setStatus,
+    setRegulation, // ✅ now (v: string | null) => void
+    isDirty,
+    reset,
+  };
 }

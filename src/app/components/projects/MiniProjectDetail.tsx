@@ -10,10 +10,14 @@ import { useProjectContext } from "@/providers/ProjectProvider";
 import { useModal } from "@/providers/ModalProvider";
 import { useAuth } from "@/providers/AuthProvider";
 import { formatDate } from "@/utils/formatters";
+import { useRegulations } from "@/providers/RegulationProvider";
+import SkeletonBlock from "../ui/SkeletonBlock";
 
 export default function MiniProjectDetail({ project }: { project: Project }) {
   const { projects, updateLocalProject, archiveProject, unarchiveProject } =
     useProjectContext();
+
+  const { regulations, loading: regulationsLoading } = useRegulations();
 
   const { closeProjectDrawer } = useModal();
   const { user } = useAuth();
@@ -167,14 +171,19 @@ export default function MiniProjectDetail({ project }: { project: Project }) {
       </div>
 
       {/* REGULATION */}
-      <div>
-        <label className="text-sm font-medium">Regulation</label>
+      {isArchived ? (
+        <p className="mt-1 px-3 py-2 rounded-md bg-slate-50 border text-slate-700">
+          {regulations.find((r) => r.id === form.regulation_id)?.name || "—"}
+        </p>
+      ) : regulationsLoading ? (
+        <SkeletonBlock className="h-10 w-full rounded-md mt-1" />
+      ) : (
         <RegulationSelect
-          value={form.regulation_key ?? null}
+          value={form.regulation_id}
           onChange={setRegulation}
-          disabled={isArchived}
+          regulations={regulations}
         />
-      </div>
+      )}
 
       {/* DESCRIPTION */}
       <div>

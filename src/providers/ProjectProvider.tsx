@@ -39,7 +39,7 @@ interface ProjectContextType {
 
   createProject: (
     name: string,
-    regulation: RegulationKey,
+    regulation_id: string,
     status: ProjectStatus,
     description?: string | null
   ) => Promise<Project>;
@@ -49,7 +49,7 @@ const ProjectContext = createContext<ProjectContextType | undefined>(undefined);
 
 export function ProjectProvider({ children }: { children: React.ReactNode }) {
   const authFetch = useAuthFetch();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
 
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
@@ -84,8 +84,10 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
   }, [authFetch]);
 
   useEffect(() => {
-    if (isAuthenticated) getProjects();
-  }, [isAuthenticated, getProjects]);
+    if (!isLoading && isAuthenticated) {
+      getProjects();
+    }
+  }, [isAuthenticated, isLoading, getProjects]);
 
   /* -------------------------------------------------------
    * DERIVED COUNTS
@@ -196,13 +198,13 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
   const createProject = useCallback(
     async (
       name: string,
-      regulation: RegulationKey,
+      regulation_id: string,
       status: ProjectStatus,
       description: string | null = null
     ): Promise<Project> => {
       const payload = {
         name,
-        regulation_key: regulation,
+        regulation_id,
         status,
         description,
       };

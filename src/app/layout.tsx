@@ -1,11 +1,15 @@
 import "./globals.css";
-import SessionBridge from "./SessionBridge";
-import Shell from "./components/ui/Shell";
+
+import { AuthProvider } from "@/providers/AuthProvider";
+import { RegulationProvider } from "@/providers/RegulationProvider";
 import { ProjectProvider } from "@/providers/ProjectProvider";
-import { Toaster } from "sonner";
-import { BootstrapClient } from "./BootstrapClient";
 import { ModalProvider } from "@/providers/ModalProvider";
-import AppErrorBoundary from "./components/system/AppErrorBoundary";
+import { Toaster } from "sonner";
+
+import AppErrorBoundary from "@/app/components/system/AppErrorBoundary";
+import SessionBridge from "@/app/SessionBridge";
+import Shell from "@/app/components/ui/Shell";
+import { BootstrapClient } from "@/app/BootstrapClient";
 
 export const metadata = {
   title: "Compliance OS",
@@ -21,13 +25,20 @@ export default function RootLayout({
       <body className="bg-slate-50 text-slate-800">
         <AppErrorBoundary>
           <BootstrapClient />
-          <SessionBridge>
-            <ProjectProvider>
-              <ModalProvider>
-                <Shell>{children}</Shell>
-              </ModalProvider>
-            </ProjectProvider>
-          </SessionBridge>
+
+          {/* ✅ SINGLE GLOBAL AUTH PROVIDER */}
+          <AuthProvider>
+            <SessionBridge>
+              <RegulationProvider>
+                <ProjectProvider>
+                  <ModalProvider>
+                    <Shell>{children}</Shell>
+                  </ModalProvider>
+                </ProjectProvider>
+              </RegulationProvider>
+            </SessionBridge>
+          </AuthProvider>
+
           <Toaster richColors position="top-right" />
         </AppErrorBoundary>
       </body>

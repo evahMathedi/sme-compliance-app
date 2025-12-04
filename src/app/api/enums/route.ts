@@ -9,24 +9,17 @@ export async function GET() {
       supabaseKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     });
 
-    const [projectStatusRes, regulationKeyRes, modalToneRes] =
-      await Promise.all([
-        supabase.rpc("enum_range", { enum_type: "project_status_enum" }),
-        supabase.rpc("enum_range", { enum_type: "regulation_key_enum" }),
-        supabase.rpc("enum_range", { enum_type: "modal_tone_enum" }),
-      ]);
+    const [projectStatusRes, modalToneRes] = await Promise.all([
+      supabase.rpc("enum_range", { enum_type: "project_status_enum" }),
+      supabase.rpc("enum_range", { enum_type: "modal_tone_enum" }),
+    ]);
 
-    if (
-      projectStatusRes.error ||
-      regulationKeyRes.error ||
-      modalToneRes.error
-    ) {
+    if (projectStatusRes.error || modalToneRes.error) {
       return NextResponse.json(
         {
           error: "Failed to load enums",
           details: {
             statusError: projectStatusRes.error,
-            regError: regulationKeyRes.error,
             toneError: modalToneRes.error,
           },
         },
@@ -37,7 +30,6 @@ export async function GET() {
     return NextResponse.json(
       {
         project_statuses: projectStatusRes.data,
-        regulation_keys: regulationKeyRes.data,
         modal_tone: modalToneRes.data,
       },
       { status: 200 }

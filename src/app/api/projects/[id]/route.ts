@@ -100,23 +100,35 @@ export async function PATCH(
       ? (body.status as Database["public"]["Enums"]["project_status_enum"])
       : undefined;
 
-  const safeRegulation =
-    typeof body.regulation_key === "string" && body.regulation_key.length > 0
-      ? (body.regulation_key as Database["public"]["Enums"]["regulation_key_enum"])
+  const safeRegulationId =
+    typeof body.regulation_id === "string" && body.regulation_id.length > 0
+      ? body.regulation_id
       : undefined;
 
   const supabase = await createSupabaseRouteClient<Database>({
     supabaseKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
   });
 
-  const { data, error } = await supabase.rpc("update_project", {
+  type UpdateProjectArgs = Database["public"]["Functions"]["update_project"]["Args"];
+  type PartialUpdateProjectArgs = Pick<UpdateProjectArgs, "p_user_id" | "p_id"> &
+    Partial<Omit<UpdateProjectArgs, "p_user_id" | "p_id">>;
+
+  const rpcPayload: PartialUpdateProjectArgs = {
     p_user_id: auth.userId,
     p_id: id,
     p_name: safeName,
-    p_status: safeStatus,
-    p_regulation: safeRegulation,
     p_description: safeDescription,
-  });
+    p_regulation_id: safeRegulationId,
+  };
+
+  if (safeStatus !== undefined) {
+    rpcPayload.p_status = safeStatus;
+  }
+
+  const { data, error } = await supabase.rpc(
+    "update_project",
+    rpcPayload as Database["public"]["Functions"]["update_project"]["Args"]
+  );
 
   if (error) {
     console.error("PATCH /projects/:id RPC error:", error);

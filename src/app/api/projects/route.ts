@@ -73,12 +73,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid user" }, { status: 401 });
     }
 
-    const { name, regulation_key, status, description } = await request.json();
+    const { name, regulation_id, status, description } = await request.json();
 
     // Basic required field validation
-    if (!name || !regulation_key) {
+    if (!name || !regulation_id) {
       return NextResponse.json(
-        { error: "Missing required fields: name, regulation_key" },
+        { error: "Missing required fields: name, regulation_id" },
         { status: 400 }
       );
     }
@@ -91,13 +91,22 @@ export async function POST(request: NextRequest) {
         ? description.trim()
         : undefined;
 
+    const safeRegulationId =
+      typeof regulation_id === "string" && regulation_id.length > 0
+        ? regulation_id
+        : undefined;
+
+    if (!safeRegulationId) {
+      return NextResponse.json(
+        { error: "Invalid regulation_id" },
+        { status: 400 }
+      );
+    }
+
     // Safe enums
     const safeStatus = (
       status && status.length > 0 ? status : "not_started"
     ) as Database["public"]["Enums"]["project_status_enum"];
-
-    const safeRegulation =
-      regulation_key as Database["public"]["Enums"]["regulation_key_enum"];
 
     // Service-role client
     const supabase = await createSupabaseRouteClient<Database>({
@@ -105,16 +114,14 @@ export async function POST(request: NextRequest) {
     });
 
     const { data, error } = await supabase.rpc("create_project", {
-      p_user_id: authUser.sub, // required uuid
-      p_name: safeName, // required text
-      p_regulation: safeRegulation, // required enum
+      p_user_id: authUser.sub,
+      p_name: safeName,
+      p_regulation_id: safeRegulationId,
 
-      // Optional enums: MUST NOT send null.
-      // Omit the param entirely when not set.
       ...(safeStatus ? { p_status: safeStatus } : {}),
-
-      // Optional text: NULL is fine.
-      p_description: safeDescription,
+      ...(safeDescription !== undefined
+        ? { p_description: safeDescription }
+        : {}),
     });
 
     if (error) {

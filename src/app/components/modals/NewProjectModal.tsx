@@ -5,8 +5,8 @@ import { notifyError, notifySuccess } from "@/utils/toastHelpers";
 import { RegulationSelect } from "../projects/RegulationSelect";
 import { StatusSelect } from "../projects/StatusSelect";
 import { Database } from "@/types/database.types";
-import { RegulationKey } from "@/types/project";
 import { useProjectContext } from "@/providers/ProjectProvider";
+import { useRegulations } from "@/providers/RegulationProvider";
 
 interface NewProjectModalProps {
   open: boolean;
@@ -18,9 +18,10 @@ export default function NewProjectModal({
   onClose,
 }: NewProjectModalProps) {
   const { createProject } = useProjectContext();
+  const { regulations, loading: regulationsLoading } = useRegulations();
 
   const [name, setName] = useState("");
-  const [regulation, setRegulation] = useState<RegulationKey | null>(null);
+  const [regulationId, setRegulationId] = useState<string | null>(null); // ✅ selected id
   const [status, setStatus] =
     useState<Database["public"]["Enums"]["project_status_enum"]>("not_started");
 
@@ -33,18 +34,27 @@ export default function NewProjectModal({
       notifyError("Project name is required.");
       return;
     }
-    if (!regulation) {
+
+    if (!regulationId) {
       notifyError("Please select a regulation.");
       return;
     }
 
     try {
       setSaving(true);
-      await createProject(name.trim(), regulation, status);
+
+      await createProject(
+        name.trim(),
+        regulationId, // ✅ FK UUID
+        status
+      );
+
       notifySuccess("Project created!");
       onClose();
+
+      // ✅ Reset form cleanly
       setName("");
-      setRegulation(null);
+      setRegulationId(null);
       setStatus("not_started");
     } catch (err) {
       notifyError(
@@ -74,7 +84,12 @@ export default function NewProjectModal({
         {/* Regulation */}
         <div>
           <label className="block text-sm font-medium mb-1">Regulation</label>
-          <RegulationSelect value={regulation} onChange={setRegulation} />
+          <RegulationSelect
+            value={regulationId}
+            regulations={regulations}
+            onChange={setRegulationId}
+            disabled={regulationsLoading}
+          />
         </div>
 
         {/* Status */}

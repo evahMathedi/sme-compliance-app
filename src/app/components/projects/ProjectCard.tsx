@@ -8,11 +8,12 @@ import {
 } from "@heroicons/react/24/outline";
 import { useModal } from "@/providers/ModalProvider";
 import { useAuth } from "@/providers/AuthProvider";
-import { formatEnumLabel, formatRegulation } from "@/utils/formatters";
+import { formatEnumLabel } from "@/utils/formatters";
+import { useRegulations } from "@/providers/RegulationProvider";
+import { useRouter } from "next/navigation";
 
 interface ProjectCardProps {
   project: Project;
-  onEdit: (project: Project) => void;
   onArchive: (id: string) => void | Promise<void>;
   onUnarchive: (id: string) => void | Promise<void>;
 }
@@ -24,13 +25,17 @@ export default function ProjectCard({
 }: ProjectCardProps) {
   const isArchived = !!project.archived;
   const { openProjectDrawer } = useModal();
+  const router = useRouter();
 
   const { user } = useAuth();
   const authUserId = user?.id;
+  const { getById } = useRegulations();
+  const regulation = getById(project.regulation_id);
+  const regulationLabel = regulation?.name ?? "Unknown regulation";
 
   // ---- Null-safe fields ------------------------------------
   const statusLabel = formatEnumLabel(project.status);
-  const regulationLabel = formatRegulation(project.regulation_key);
+
   const updatedDate = project.updated_at
     ? new Date(project.updated_at).toLocaleDateString()
     : "Unknown";
@@ -42,7 +47,7 @@ export default function ProjectCard({
         group border rounded-lg p-4 bg-white shadow-sm
         hover:shadow-md transition cursor-pointer relative
       `}
-      onClick={() => openProjectDrawer(structuredClone(project))}
+      onClick={() => router.push(`/dashboard/projects/${project.id}`)}
     >
       {/* Title Row */}
       <div className="flex items-center gap-2 mb-1">
