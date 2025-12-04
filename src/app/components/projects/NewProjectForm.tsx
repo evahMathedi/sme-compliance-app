@@ -4,29 +4,37 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useProjectContext } from "@/providers/ProjectProvider";
 import type { Project, ProjectStatus } from "@/types/project";
-import { RegulationKey } from "@/types/project";
-import ErrorBanner from "../ui/ErrorBanner";
+import type { Regulation } from "@/types/regulation";
 
 interface NewProjectFormProps {
-  statuses: string[];
-  regulations: string[];
-  onCreated?: (project: Project) => void; // optional callback
+  statuses: ProjectStatus[];
+  regulations: Regulation[];
+  onCreated?: (project: Project) => void;
 }
+
+type FormState = {
+  name: string;
+  status: ProjectStatus | "";
+  regulation_id: string;
+  description: string;
+};
 
 export default function NewProjectForm({
   statuses,
   regulations,
   onCreated,
 }: NewProjectFormProps) {
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<FormState>({
     name: "",
     status: "",
-    regulation_key: "",
+    regulation_id: "",
     description: "",
   });
+
   const [loading, setLoading] = useState(false);
   const { createProject } = useProjectContext();
-  const canSubmit = form.name.trim() !== "" && form.regulation_key !== "";
+
+  const canSubmit = form.name.trim() !== "" && form.regulation_id !== "";
 
   async function handleCreate() {
     if (!form.name.trim()) {
@@ -34,35 +42,37 @@ export default function NewProjectForm({
       return;
     }
 
-    if (!form.regulation_key) {
+    if (!form.regulation_id) {
       toast.error("Please select a regulation");
       return;
     }
 
     setLoading(true);
     try {
-      const project = await createProject(
-        form.name,
-        form.regulation_key as RegulationKey,
-        form.status as ProjectStatus,
-        form.description || null
-      );
-      if (!project) throw new Error("Failed to create project");
-      if (!project) {
-        return (
-          <div className="p-4">
-            <ErrorBanner
-              tone="error"
-              title="Project Creation"
-              message="Failed to create project."
-              onRetry={() => window.location.reload()}
-            />
-          </div>
-        );
+      const selectedStatus: ProjectStatus | undefined =
+        statuses.find((s) => s === form.status) ?? statuses[0];
+
+      if (!selectedStatus) {
+        toast.error("Please select a status");
+        return;
       }
 
+      const project = await createProject(
+        form.name.trim(),
+        form.regulation_id, // FK UUID
+        selectedStatus,
+        form.description || null
+      );
+
       toast.success("Project created successfully");
-      setForm({ name: "", status: "", regulation_key: "", description: "" });
+
+      setForm({
+        name: "",
+        status: "",
+        regulation_id: "",
+        description: "",
+      });
+
       onCreated?.(project);
     } catch (err) {
       console.error(err);
@@ -78,98 +88,64 @@ export default function NewProjectForm({
         Create New Project
       </h2>
 
-      {/* Project name */}
-      <div>
-        <label
-          htmlFor="name"
-          className="block text-sm font-medium text-slate-700 mb-1"
-        >
-          Project Name
-        </label>
-        <input
-          suppressHydrationWarning
-          id="name"
-          type="text"
-          value={form.name}
-          onChange={(e) => setForm({ ...form, name: e.target.value })}
-          className="border border-slate-300 rounded-md px-3 py-2 w-full text-sm"
-          placeholder="Enter project name"
-        />
-      </div>
+      {/* Name */}
+      <input
+        value={form.name}
+        onChange={(e) => setForm({ ...form, name: e.target.value })}
+        className="border rounded-md px-3 py-2 w-full"
+        placeholder="Project name"
+      />
 
       {/* Status */}
-      <div>
-        <label
-          htmlFor="status"
-          className="block text-sm font-medium text-slate-700 mb-1"
-        >
-          Status
-        </label>
-        <select
-          suppressHydrationWarning
-          id="status"
-          value={form.status}
-          onChange={(e) => setForm({ ...form, status: e.target.value })}
-          className="border border-slate-300 rounded-md px-3 py-2 w-full text-sm"
-        >
-          <option value="">Select status</option>
-          {statuses.map((s) => (
-            <option key={s} value={s}>
-              {s.replace(/_/g, " ")}
-            </option>
-          ))}
-        </select>
-      </div>
+      <select
+        value={form.status}
+        onChange={(e) => {
+          const value = e.target.value as ProjectStatus | "";
+          const nextStatus = statuses.includes(value as ProjectStatus)
+            ? (value as ProjectStatus)
+            : "";
+          setForm({ ...form, status: nextStatus });
+        }}
+        className="border rounded-md px-3 py-2 w-full"
+      >
+        <option value="">Select status</option>
+        {statuses.map((s) => (
+          <option key={s} value={s}>
+            {s.replace(/_/g, " ")}
+          </option>
+        ))}
+      </select>
 
-      {/* Regulation */}
-      <div>
-        <label
-          htmlFor="regulation"
-          className="block text-sm font-medium text-slate-700 mb-1"
-        >
-          Regulation
-        </label>
-        <select
-          suppressHydrationWarning
-          id="regulation"
-          value={form.regulation_key}
-          onChange={(e) => setForm({ ...form, regulation_key: e.target.value })}
-          className="border border-slate-300 rounded-md px-3 py-2 w-full text-sm"
-        >
-          <option value="">Select regulation</option>
-          {regulations.map((r) => (
-            <option key={r} value={r}>
-              {r.replace(/_/g, " ")}
-            </option>
-          ))}
-        </select>
-      </div>
+      {/* Regulation (UUID-based) */}
+      <select
+        value={form.regulation_id}
+        onChange={(e) => setForm({ ...form, regulation_id: e.target.value })}
+        className="border rounded-md px-3 py-2 w-full"
+      >
+        <option value="">Select regulation</option>
+        {regulations.map((r) => (
+          <option key={r.id} value={r.id}>
+            {r.name}
+          </option>
+        ))}
+      </select>
 
       {/* Description */}
-      <div>
-        <label className="block text-sm font-medium text-slate-700 mb-1">
-          Description
-        </label>
-        <textarea
-          value={form.description}
-          onChange={(e) => setForm({ ...form, description: e.target.value })}
-          className="border border-slate-300 rounded-md px-3 py-2 w-full text-sm"
-          placeholder="Optional description..."
-        />
-      </div>
+      <textarea
+        value={form.description}
+        onChange={(e) => setForm({ ...form, description: e.target.value })}
+        className="border rounded-md px-3 py-2 w-full"
+        placeholder="Optional description"
+      />
 
-      {/* Submit button */}
-      <div className="pt-3 border-t flex justify-end">
-        <button
-          suppressHydrationWarning
-          type="button"
-          onClick={handleCreate}
-          disabled={loading || !canSubmit}
-          className="px-4 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
-        >
-          {loading ? "Creating..." : "Create Project"}
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={handleCreate}
+        disabled={!canSubmit || loading}
+        className="px-4 py-2 bg-blue-600 text-white rounded-md"
+      >
+        {loading ? "Creating." : "Create Project"}
+      </button>
     </form>
   );
 }

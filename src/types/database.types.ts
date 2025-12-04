@@ -102,6 +102,57 @@ export type Database = {
           },
         ]
       }
+      clauses: {
+        Row: {
+          archived_at: string | null
+          body: string
+          clause_key: string
+          created_at: string
+          id: string
+          order_index: number
+          project_id: string
+          regulation_id: string
+          title: string | null
+        }
+        Insert: {
+          archived_at?: string | null
+          body: string
+          clause_key: string
+          created_at?: string
+          id?: string
+          order_index: number
+          project_id: string
+          regulation_id: string
+          title?: string | null
+        }
+        Update: {
+          archived_at?: string | null
+          body?: string
+          clause_key?: string
+          created_at?: string
+          id?: string
+          order_index?: number
+          project_id?: string
+          regulation_id?: string
+          title?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clauses_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clauses_regulation_id_fkey"
+            columns: ["regulation_id"]
+            isOneToOne: false
+            referencedRelation: "regulations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       global_token_state: {
         Row: {
           global_version: number | null
@@ -261,6 +312,48 @@ export type Database = {
           },
         ]
       }
+      project_regulation_raw_text: {
+        Row: {
+          created_at: string
+          id: string
+          project_id: string
+          raw_text: string
+          regulation_id: string
+          source_url: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          project_id: string
+          raw_text: string
+          regulation_id: string
+          source_url?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          project_id?: string
+          raw_text?: string
+          regulation_id?: string
+          source_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_regulation_raw_text_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_regulation_raw_text_regulation_id_fkey"
+            columns: ["regulation_id"]
+            isOneToOne: false
+            referencedRelation: "regulations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       projects: {
         Row: {
           archived: boolean
@@ -271,6 +364,7 @@ export type Database = {
           id: string
           name: string
           owner_id: string
+          regulation_id: string
           regulation_key: Database["public"]["Enums"]["regulation_key_enum"]
           started_at: string | null
           status: Database["public"]["Enums"]["project_status_enum"]
@@ -285,6 +379,7 @@ export type Database = {
           id?: string
           name: string
           owner_id: string
+          regulation_id: string
           regulation_key?: Database["public"]["Enums"]["regulation_key_enum"]
           started_at?: string | null
           status?: Database["public"]["Enums"]["project_status_enum"]
@@ -299,6 +394,7 @@ export type Database = {
           id?: string
           name?: string
           owner_id?: string
+          regulation_id?: string
           regulation_key?: Database["public"]["Enums"]["regulation_key_enum"]
           started_at?: string | null
           status?: Database["public"]["Enums"]["project_status_enum"]
@@ -317,6 +413,13 @@ export type Database = {
             columns: ["owner_id"]
             isOneToOne: false
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "projects_regulation_fk"
+            columns: ["regulation_id"]
+            isOneToOne: false
+            referencedRelation: "regulations"
             referencedColumns: ["id"]
           },
         ]
@@ -361,6 +464,42 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      regulations: {
+        Row: {
+          created_at: string
+          id: string
+          jurisdiction: string
+          key: string
+          key_normalized: string | null
+          name: string
+          slug: string | null
+          source_url: string | null
+          version: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          jurisdiction: string
+          key: string
+          key_normalized?: string | null
+          name: string
+          slug?: string | null
+          source_url?: string | null
+          version: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          jurisdiction?: string
+          key?: string
+          key_normalized?: string | null
+          name?: string
+          slug?: string | null
+          source_url?: string | null
+          version?: string
+        }
+        Relationships: []
       }
       role_permissions: {
         Row: {
@@ -550,6 +689,7 @@ export type Database = {
           id: string
           name: string
           owner_id: string
+          regulation_id: string
           regulation_key: Database["public"]["Enums"]["regulation_key_enum"]
           started_at: string | null
           status: Database["public"]["Enums"]["project_status_enum"]
@@ -588,7 +728,7 @@ export type Database = {
         Args: {
           p_description?: string
           p_name: string
-          p_regulation: Database["public"]["Enums"]["regulation_key_enum"]
+          p_regulation_id: string
           p_status?: Database["public"]["Enums"]["project_status_enum"]
           p_user_id: string
         }
@@ -601,6 +741,7 @@ export type Database = {
           id: string
           name: string
           owner_id: string
+          regulation_id: string
           regulation_key: Database["public"]["Enums"]["regulation_key_enum"]
           started_at: string | null
           status: Database["public"]["Enums"]["project_status_enum"]
@@ -643,11 +784,49 @@ export type Database = {
           id: string
           name: string
           owner_email: string
+          regulation_id: string
           regulation_key: Database["public"]["Enums"]["regulation_key_enum"]
           started_at: string
           status: Database["public"]["Enums"]["project_status_enum"]
           updated_at: string
         }[]
+      }
+      get_project_regulation: {
+        Args: { p_project_id: string; p_user_id: string }
+        Returns: {
+          created_at: string
+          id: string
+          jurisdiction: string
+          key: string
+          key_normalized: string | null
+          name: string
+          slug: string | null
+          source_url: string | null
+          version: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "regulations"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      get_project_regulation_raw_text: {
+        Args: { p_project_id: string; p_user_id: string }
+        Returns: {
+          created_at: string
+          id: string
+          project_id: string
+          raw_text: string
+          regulation_id: string
+          source_url: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "project_regulation_raw_text"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       get_user_projects: {
         Args: { p_user_id: string }
@@ -660,6 +839,7 @@ export type Database = {
           id: string
           name: string
           owner_id: string
+          regulation_id: string
           regulation_key: Database["public"]["Enums"]["regulation_key_enum"]
           started_at: string | null
           status: Database["public"]["Enums"]["project_status_enum"]
@@ -799,6 +979,32 @@ export type Database = {
         Returns: boolean
       }
       is_admin: { Args: { p_user_id: string }; Returns: boolean }
+      parse_project_regulation_clauses: {
+        Args: { p_project_id: string; p_regulation_id: string }
+        Returns: number
+      }
+      save_project_regulation_raw_text: {
+        Args: {
+          p_project_id: string
+          p_raw_text: string
+          p_regulation_id: string
+          p_source_url: string
+        }
+        Returns: {
+          created_at: string
+          id: string
+          project_id: string
+          raw_text: string
+          regulation_id: string
+          source_url: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "project_regulation_raw_text"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       sync_user_metadata_to_supabase: {
         Args: { user_id: string }
         Returns: undefined
@@ -815,6 +1021,7 @@ export type Database = {
           id: string
           name: string
           owner_id: string
+          regulation_id: string
           regulation_key: Database["public"]["Enums"]["regulation_key_enum"]
           started_at: string | null
           status: Database["public"]["Enums"]["project_status_enum"]
@@ -832,7 +1039,7 @@ export type Database = {
           p_description?: string
           p_id: string
           p_name?: string
-          p_regulation?: Database["public"]["Enums"]["regulation_key_enum"]
+          p_regulation_id?: string
           p_status?: Database["public"]["Enums"]["project_status_enum"]
           p_user_id: string
         }
@@ -845,6 +1052,7 @@ export type Database = {
           id: string
           name: string
           owner_id: string
+          regulation_id: string
           regulation_key: Database["public"]["Enums"]["regulation_key_enum"]
           started_at: string | null
           status: Database["public"]["Enums"]["project_status_enum"]

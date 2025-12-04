@@ -1,33 +1,48 @@
 "use client";
-import { VALID_REGULATIONS } from "@/constants/projectEnums";
-import type { RegulationKey } from "@/types/project";
+
+import type { Regulation } from "@/types/regulation";
+import { useRegulations } from "@/providers/RegulationProvider";
+import SkeletonSelect from "@/app/components/ui/SkeletonSelect";
 
 export function RegulationSelect({
   value,
   onChange,
+  regulations,
   allowEmpty = true,
   disabled,
   className,
 }: {
-  value: RegulationKey | null;
-  onChange: (v: RegulationKey | null) => void;
+  value: string | null;
+  onChange: (v: string | null) => void;
+  regulations?: Regulation[]; // ✅ optional now (provider is source of truth)
   allowEmpty?: boolean;
   disabled?: boolean;
   className?: string;
 }) {
+  const { regulations: providerRegulations, loading: regulationsLoading } =
+    useRegulations();
+
+  const finalRegulations = regulations ?? providerRegulations;
+
+  /* -------------------------------
+   * Loading Skeleton
+   * ------------------------------- */
+  if (regulationsLoading) {
+    return <SkeletonSelect className={className} />;
+  }
+
   return (
     <select
       value={value ?? ""}
-      onChange={(e) =>
-        onChange(e.target.value ? (e.target.value as RegulationKey) : null)
-      }
+      onChange={(e) => onChange(e.target.value || null)}
       disabled={disabled}
       className={className ?? "border rounded-md px-3 py-2 w-full"}
     >
       {allowEmpty && <option value="">Select regulation</option>}
-      {VALID_REGULATIONS.map((r) => (
-        <option key={r} value={r}>
-          {r.replace(/_/g, " ")}
+
+      {finalRegulations.map((r) => (
+        <option key={r.id} value={r.id}>
+          {r.name}
         </option>
       ))}
     </select>

@@ -1,4 +1,5 @@
 // src/utils/formatters.ts
+import type { Regulation } from "@/types/regulation";
 
 export function formatEnumLabel(value?: string | null): string {
   if (!value) return "Unknown";
@@ -20,7 +21,19 @@ export function formatDate(date?: string | null): string {
   });
 }
 
-export function formatRegulation(value?: string | null): string {
-  if (!value) return "Not specified";
-  return formatEnumLabel(value);
+export function formatRegulation(
+  regulationId: string | null | undefined,
+  regulations?: Regulation[]
+): string {
+  if (!regulationId) return "No regulation";
+
+  if (!regulations || regulations.length === 0) {
+    return "Regulation";
+  }
+
+  const match = regulations.find((r) => r.id === regulationId);
+
+  if (!match) return "Unknown regulation";
+
+  return match.name;
 }
