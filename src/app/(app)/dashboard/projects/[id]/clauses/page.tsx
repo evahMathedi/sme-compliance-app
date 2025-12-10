@@ -1,35 +1,48 @@
 import { notFound } from "next/navigation";
 import type { Clause } from "@/types/clause";
 import ClauseListWithPanel from "./ClauseListWithPanel";
+import { cookies } from "next/headers";
 
-/* ---------------------------------------------------------
- * Data Fetcher (Server-side, Secure)
- * ------------------------------------------------------- */
 async function getClauses(projectId: string): Promise<Clause[]> {
-  const res = await fetch(
-    `${process.env.NEXT_PUBLIC_APP_URL}/api/projects/${projectId}/clauses`,
-    {
-      credentials: "include",
-      cache: "no-store",
-    }
-  );
+  const cookieStore = await cookies();
+
+  const baseUrl =
+    process.env.NEXT_PUBLIC_APP_URL ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null);
+
+  if (!baseUrl) {
+    throw new Error("Missing NEXT_PUBLIC_APP_URL");
+  }
+
+  const res = await fetch(`${baseUrl}/api/projects/${projectId}/clauses`, {
+    headers: {
+      cookie: cookieStore.toString(),
+    },
+    cache: "no-store",
+  });
 
   if (res.status === 404) notFound();
-  if (!res.ok) throw new Error("Failed to load clauses");
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Failed to load clauses: ${text}`);
+  }
 
   const json = await res.json();
   return json.clauses;
 }
-
-/* ---------------------------------------------------------
- * Page
- * ------------------------------------------------------- */
 export default async function ProjectClausesPage({
   params,
 }: {
-  params: { projectId: string };
+  params: Promise<{ id: string }>;
 }) {
-  const clauses = await getClauses(params.projectId);
+  // ✅ REQUIRED in Next 15
+  const { id: projectId } = await params;
+
+  if (!projectId) {
+    throw new Error("Missing projectId in route");
+  }
+
+  const clauses = await getClauses(projectId);
 
   if (!clauses.length) {
     return (

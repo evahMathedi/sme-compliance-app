@@ -56,6 +56,7 @@ export default function ProjectDetailPage() {
 
   const isOverview = pathname === `/dashboard/projects/${project.id}`;
   const isRegulation = pathname.endsWith("/regulation");
+  const isObligations = pathname.endsWith("/obligations");
 
   // ----------------------------------------------------
   // SAVE HANDLER
@@ -139,6 +140,28 @@ export default function ProjectDetailPage() {
           }`}
         >
           Regulation
+        </Link>
+
+        <Link
+          href={`/dashboard/projects/${projectId}/obligations`}
+          className={`text-sm font-medium ${
+            isObligations
+              ? "text-black border-b-2 border-black"
+              : "text-slate-500 hover:text-black"
+          }`}
+        >
+          Obligations
+        </Link>
+
+        <Link
+          href={`/dashboard/projects/${projectId}/activity`}
+          className={`text-sm font-medium ${
+            pathname.endsWith("/activity")
+              ? "text-black border-b-2 border-black"
+              : "text-slate-500 hover:text-black"
+          }`}
+        >
+          Activity
         </Link>
 
         {/* You can add more later */}

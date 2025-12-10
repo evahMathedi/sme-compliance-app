@@ -104,37 +104,43 @@ export type Database = {
       }
       clauses: {
         Row: {
-          archived_at: string | null
           body: string
           clause_key: string
-          created_at: string
+          created_at: string | null
           id: string
+          intent: string | null
           order_index: number
           project_id: string
           regulation_id: string
+          source: string | null
           title: string | null
+          updated_at: string | null
         }
         Insert: {
-          archived_at?: string | null
           body: string
           clause_key: string
-          created_at?: string
+          created_at?: string | null
           id?: string
+          intent?: string | null
           order_index: number
           project_id: string
           regulation_id: string
+          source?: string | null
           title?: string | null
+          updated_at?: string | null
         }
         Update: {
-          archived_at?: string | null
           body?: string
           clause_key?: string
-          created_at?: string
+          created_at?: string | null
           id?: string
+          intent?: string | null
           order_index?: number
           project_id?: string
           regulation_id?: string
+          source?: string | null
           title?: string | null
+          updated_at?: string | null
         }
         Relationships: [
           {
@@ -150,6 +156,74 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "regulations"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      evidence: {
+        Row: {
+          created_at: string
+          file_name: string
+          file_path: string
+          file_size: number
+          file_type: string
+          id: string
+          obligation_id: string | null
+          project_id: string
+          task_id: string | null
+          uploaded_by: string
+        }
+        Insert: {
+          created_at?: string
+          file_name: string
+          file_path: string
+          file_size: number
+          file_type: string
+          id?: string
+          obligation_id?: string | null
+          project_id: string
+          task_id?: string | null
+          uploaded_by: string
+        }
+        Update: {
+          created_at?: string
+          file_name?: string
+          file_path?: string
+          file_size?: number
+          file_type?: string
+          id?: string
+          obligation_id?: string | null
+          project_id?: string
+          task_id?: string | null
+          uploaded_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "evidence_obligation_id_fkey"
+            columns: ["obligation_id"]
+            isOneToOne: false
+            referencedRelation: "obligations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "evidence_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "evidence_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "evidence_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "view_user_roles"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -217,6 +291,76 @@ export type Database = {
           },
         ]
       }
+      obligations: {
+        Row: {
+          clause_id: string
+          created_at: string
+          description: string | null
+          due_date: string | null
+          expected_outcome: string | null
+          id: string
+          owner_id: string
+          priority: Database["public"]["Enums"]["obligation_priority"]
+          project_id: string
+          responsible_role: string | null
+          status: Database["public"]["Enums"]["obligation_status"]
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          clause_id: string
+          created_at?: string
+          description?: string | null
+          due_date?: string | null
+          expected_outcome?: string | null
+          id?: string
+          owner_id: string
+          priority?: Database["public"]["Enums"]["obligation_priority"]
+          project_id: string
+          responsible_role?: string | null
+          status?: Database["public"]["Enums"]["obligation_status"]
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          clause_id?: string
+          created_at?: string
+          description?: string | null
+          due_date?: string | null
+          expected_outcome?: string | null
+          id?: string
+          owner_id?: string
+          priority?: Database["public"]["Enums"]["obligation_priority"]
+          project_id?: string
+          responsible_role?: string | null
+          status?: Database["public"]["Enums"]["obligation_status"]
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "obligations_clause_id_fkey"
+            columns: ["clause_id"]
+            isOneToOne: false
+            referencedRelation: "clauses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obligations_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obligations_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       permission_audit: {
         Row: {
           action: string
@@ -266,6 +410,38 @@ export type Database = {
           key?: string
         }
         Relationships: []
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          email: string | null
+          full_name: string | null
+          id: string
+          updated_at: string | null
+        }
+        Insert: {
+          avatar_url?: string | null
+          email?: string | null
+          full_name?: string | null
+          id: string
+          updated_at?: string | null
+        }
+        Update: {
+          avatar_url?: string | null
+          email?: string | null
+          full_name?: string | null
+          id?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profiles_id_fkey"
+            columns: ["id"]
+            isOneToOne: true
+            referencedRelation: "view_user_roles"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       project_activity_log: {
         Row: {
@@ -555,6 +731,77 @@ export type Database = {
         }
         Relationships: []
       }
+      tasks: {
+        Row: {
+          assignee_id: string
+          created_at: string
+          created_by: string
+          description: string | null
+          due_date: string | null
+          id: string
+          obligation_id: string
+          project_id: string
+          status: Database["public"]["Enums"]["task_status"]
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          assignee_id: string
+          created_at?: string
+          created_by: string
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          obligation_id: string
+          project_id: string
+          status?: Database["public"]["Enums"]["task_status"]
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          assignee_id?: string
+          created_at?: string
+          created_by?: string
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          obligation_id?: string
+          project_id?: string
+          status?: Database["public"]["Enums"]["task_status"]
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tasks_assignee_id_fkey"
+            columns: ["assignee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_obligation_id_fkey"
+            columns: ["obligation_id"]
+            isOneToOne: false
+            referencedRelation: "obligations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       todos: {
         Row: {
           completed: boolean | null
@@ -754,7 +1001,72 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      create_task: {
+        Args: {
+          p_assignee_id?: string
+          p_description?: string
+          p_due_date?: string
+          p_obligation_id: string
+          p_title: string
+          p_user_id?: string
+        }
+        Returns: {
+          assignee_id: string
+          created_at: string
+          created_by: string
+          description: string | null
+          due_date: string | null
+          id: string
+          obligation_id: string
+          project_id: string
+          status: Database["public"]["Enums"]["task_status"]
+          title: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "tasks"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       enum_range: { Args: { enum_type: string }; Returns: string[] }
+      generate_baseline_clauses: {
+        Args: { p_regulation_id: string }
+        Returns: {
+          body: string
+          clause_key: string
+          intent: string
+          order_index: number
+          title: string
+        }[]
+      }
+      generate_baseline_obligations: {
+        Args: { p_project_id: string; p_user_id: string }
+        Returns: undefined
+      }
+      generate_project_clauses: {
+        Args: { p_project_id: string; p_user_id: string }
+        Returns: {
+          body: string
+          clause_key: string
+          created_at: string | null
+          id: string
+          intent: string | null
+          order_index: number
+          project_id: string
+          regulation_id: string
+          source: string | null
+          title: string | null
+          updated_at: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "clauses"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       get_project_activity: {
         Args: { p_project_id: string; p_user_id: string }
         Returns: {
@@ -979,6 +1291,36 @@ export type Database = {
         Returns: boolean
       }
       is_admin: { Args: { p_user_id: string }; Returns: boolean }
+      link_evidence: {
+        Args: {
+          p_file_name: string
+          p_file_path: string
+          p_file_size: number
+          p_file_type: string
+          p_obligation_id?: string
+          p_project_id: string
+          p_task_id?: string
+          p_uploaded_by?: string
+        }
+        Returns: {
+          created_at: string
+          file_name: string
+          file_path: string
+          file_size: number
+          file_type: string
+          id: string
+          obligation_id: string | null
+          project_id: string
+          task_id: string | null
+          uploaded_by: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "evidence"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       parse_project_regulation_clauses: {
         Args: { p_project_id: string; p_regulation_id: string }
         Returns: number
@@ -1082,10 +1424,19 @@ export type Database = {
     }
     Enums: {
       modal_tone_enum: "danger" | "warning" | "info" | "success"
+      obligation_priority: "low" | "medium" | "high" | "critical"
+      obligation_status:
+        | "needs_action"
+        | "in_progress"
+        | "evidence_missing"
+        | "needs_review"
+        | "satisfied"
+        | "not_applicable"
       project_status: "not_started" | "in_progress" | "complete"
       project_status_enum: "not_started" | "in_progress" | "complete"
       regulation_enum: "GDPR" | "ISO27001" | "HIPAA" | "SOC2"
       regulation_key_enum: "GDPR" | "ISO_27001" | "SOC2" | "HIPAA" | "PCI_DSS"
+      task_status: "todo" | "in_progress" | "review" | "done"
     }
     CompositeTypes: {
       http_header: {
@@ -1230,10 +1581,20 @@ export const Constants = {
   public: {
     Enums: {
       modal_tone_enum: ["danger", "warning", "info", "success"],
+      obligation_priority: ["low", "medium", "high", "critical"],
+      obligation_status: [
+        "needs_action",
+        "in_progress",
+        "evidence_missing",
+        "needs_review",
+        "satisfied",
+        "not_applicable",
+      ],
       project_status: ["not_started", "in_progress", "complete"],
       project_status_enum: ["not_started", "in_progress", "complete"],
       regulation_enum: ["GDPR", "ISO27001", "HIPAA", "SOC2"],
       regulation_key_enum: ["GDPR", "ISO_27001", "SOC2", "HIPAA", "PCI_DSS"],
+      task_status: ["todo", "in_progress", "review", "done"],
     },
   },
 } as const

@@ -16,7 +16,7 @@ export default function GenerateClausesButton({
     setLoading(true);
 
     try {
-      const res = await fetch(`/api/projects/${projectId}/clauses/parse`, {
+      const res = await fetch(`/api/projects/${projectId}/clauses/generate`, {
         method: "POST",
         credentials: "include",
       });
@@ -24,7 +24,7 @@ export default function GenerateClausesButton({
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.error || "Failed to parse clauses");
+        throw new Error(data.error || "Generation failed");
       }
 
       toast.success("Clauses generated successfully!");
@@ -33,7 +33,7 @@ export default function GenerateClausesButton({
       router.push(`/dashboard/projects/${projectId}/clauses`);
     } catch (err: unknown) {
       const message =
-        err instanceof Error ? err.message : "Failed to parse clauses";
+        err instanceof Error ? err.message : "Failed to generate clauses";
       toast.error(message);
     } finally {
       setLoading(false);

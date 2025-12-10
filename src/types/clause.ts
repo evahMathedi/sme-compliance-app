@@ -5,6 +5,8 @@ export type Clause = {
   clause_key: string;
   title: string | null;
   body: string;
+  intent: string | null;
   order_index: number;
   created_at: string;
+  updated_at: string;
 };
