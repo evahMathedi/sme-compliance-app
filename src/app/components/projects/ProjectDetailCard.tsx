@@ -10,6 +10,7 @@ import { useRegulations } from "@/providers/RegulationProvider";
 import SkeletonBlock from "../ui/SkeletonBlock";
 import { useRef, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 interface ProjectDetailCardProps {
   initialProject: Project;
@@ -267,6 +268,17 @@ export default function ProjectDetailCard({
               <span>{new Date(a.created_at).toLocaleDateString()}</span>
             </div>
           ))}
+        </div>
+      )}
+
+      {!isArchived && (
+        <div className="flex justify-end">
+          <Link
+            href={`/dashboard/projects/${initialProject.id}/obligations`}
+            className="text-sm text-blue-600 hover:underline flex items-center gap-1"
+          >
+            Manage Obligations →
+          </Link>
         </div>
       )}
     </main>

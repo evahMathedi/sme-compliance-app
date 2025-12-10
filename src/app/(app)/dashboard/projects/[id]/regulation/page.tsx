@@ -9,28 +9,30 @@ type RegulationResult =
   | { ok: false };
 
 async function getRegulationSafe(projectId: string): Promise<RegulationResult> {
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
 
   const baseUrl =
-    process.env.NEXT_PUBLIC_APP_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ??
     (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null);
 
   if (!baseUrl) {
-    throw new Error("Missing NEXT_PUBLIC_APP_URL");
+    throw new Error("Missing NEXT_PUBLIC_APP_URL or VERCEL_URL");
   }
+
+  const cookieHeader = cookieStore
+    .getAll()
+    .map((c) => `${c.name}=${c.value}`)
+    .join("; ");
 
   const res = await fetch(`${baseUrl}/api/projects/${projectId}/regulation`, {
     headers: {
-      cookie: cookieStore.toString(), // ✅ correct casing
+      Cookie: cookieHeader,
     },
     cache: "no-store",
   });
 
   if (res.status === 404) notFound();
-
-  if (!res.ok) {
-    return { ok: false };
-  }
+  if (!res.ok) return { ok: false };
 
   const json = await res.json();
 
@@ -40,14 +42,12 @@ async function getRegulationSafe(projectId: string): Promise<RegulationResult> {
   };
 }
 
-interface PageProps {
-  params: {
-    id: string;
-  };
-}
-
-export default async function RegulationPage({ params }: PageProps) {
-  const projectId = params.id;
+export default async function RegulationPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id: projectId } = await params;
 
   if (!projectId) {
     throw new Error("Missing projectId in route");
@@ -72,7 +72,6 @@ export default async function RegulationPage({ params }: PageProps) {
     return (
       <div className="max-w-3xl space-y-6">
         <h1 className="text-2xl font-semibold">Project Regulation</h1>
-
         <div className="rounded-lg border p-6 text-slate-400 italic">
           No regulation metadata has been linked to this project yet.
         </div>
@@ -115,7 +114,6 @@ export default async function RegulationPage({ params }: PageProps) {
 
         <div>
           <div className="text-sm text-muted-foreground">Official Source</div>
-
           {regulation.source_url ? (
             <a
               href={regulation.source_url}

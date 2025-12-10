@@ -65,15 +65,16 @@ export async function GET(
     .from("clauses")
     .select(
       `
-        id,
-        regulation_id,
-        project_id,
-        clause_key,
-        title,
-        body,
-        order_index,
-        created_at
-      `
+    id,
+    regulation_id,
+    project_id,
+    clause_key,
+    title,
+    body,
+    intent,  
+    order_index,
+    created_at
+  `
     )
     .eq("project_id", projectId)
     .order("order_index", { ascending: true });
