@@ -1,5 +1,8 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Why I Built This
+I had an idea that I could build a compliance app, starting first with 
+
 ## Getting Started
 
 First, run the development server:
