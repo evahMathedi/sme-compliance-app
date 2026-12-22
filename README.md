@@ -4,9 +4,6 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 I had an idea that I could build a compliance app, starting first with the local POPI Act.
 The idea was to have eventually have a system that runs in the background and makes sure that users are always compliant, with little input from them, unless they are adding new documents.
 
-<img width="1612" height="1075" alt="image" src="https://github.com/user-attachments/assets/f3281d58-e369-4e6d-b4d8-1d5085f2f94e" />
-
-
 ## Getting Started
 
 First, run the development server:
